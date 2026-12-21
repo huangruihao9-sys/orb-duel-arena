@@ -40,9 +40,10 @@ export function blast(p, a, r, n, tint = color(p)) {
   for (const t of enemies(p)) if (dist(t, a) <= r + R) hit(p, t, n);
   impact(4);
 }
-export function launch(p, a, angle, n, kind, speed = 445, life = 210) {
+export function launch(p, a, angle, n, kind, speed = 445, life = 210, target = null) {
   game.missiles.push({
     p,
+    target,
     born: clock(),
     x: a.x,
     y: a.y,
@@ -65,12 +66,20 @@ export function fly() {
         s.dy = 5 * Math.sin(a);
       }
     }
+    if (s.kind === 'crown') {
+      if (!s.target?.hp) return false;
+      if (clock() - s.born >= 7) {
+        const a = Math.atan2(s.target.y - s.y, s.target.x - s.x);
+        s.dx = 6 * Math.cos(a);
+        s.dy = 6 * Math.sin(a);
+      }
+    }
     s.x += s.dx;
     s.y += s.dy;
     if (s.x < 0 || s.x > game.W) s.dx *= -1;
     if (s.y < 0 || s.y > game.H) s.dy *= -1;
     for (const t of game.balls)
-      if (t !== s.p && t.hp && dist(s, t) < R + 7) {
+      if ((!s.target || s.target === t) && t !== s.p && t.hp && dist(s, t) < R + 7) {
         if (s.kind === 'glass') {
           const k = s.p.kit;
           if (k.hits.get(t) === s.born) return false;

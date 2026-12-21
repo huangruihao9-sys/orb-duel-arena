@@ -117,7 +117,19 @@ function zone(p) {
       if (k.jack > now) {
         C.fillStyle = '#ffbb0022';
         C.fillRect(0, 0, game.W, game.H);
-        label('JACKPOT', game.W / 2, game.H * 0.24, '#ffda33', Math.min(74, game.W / 8));
+        const u = (now - k.roll) / 180;
+        C.save();
+        C.globalAlpha = Math.min(1, (1 - u) * 5);
+        const size =
+          Math.min(68, game.W / 9, game.H * 0.18) * (1 + 0.12 * Math.sin(u * 6 * Math.PI));
+        const y = game.H * 0.22;
+        C.shadowColor = '#ff9c00';
+        C.shadowBlur = 16;
+        label('JACKPOT', game.W / 2, y, '#ffb100', size);
+        label('JACKPOT', game.W / 2, y - 3, '#fff6b0', size);
+        ring(p.x, p.y, 47 + 6 * Math.sin(u * 6 * Math.PI), '#ffe16e', 3);
+        for (let i = 0; i < 3; i++) die(game.W / 2 + (i - 1) * 26, y + size * 0.78, k.face, 10);
+        C.restore();
       }
       if (k.roll + 130 > now) die(p.x, p.y - 53, k.face, 16);
       break;
@@ -190,7 +202,14 @@ export function fields() {
     C.rotate(Math.atan2(s.dy, s.dx));
     if (s.kind === 'glass') poly('#c3f6ff', 12, 0, -8, -6, -4, 5);
     else if (s.kind === 'die') die(0, 0, 4, 8);
-    else if (s.kind === 'coin') {
+    else if (s.kind === 'crown') {
+      poly('#ffb10099', -46, 0, 0, -10, 0, 10);
+      C.shadowColor = '#ffc900';
+      C.shadowBlur = 14;
+      circle(0, 0, 12, '#ffae00');
+      ring(0, 0, 10, '#fff4a4', 2);
+      poly('#fff9e0', -7, -5, -3, -1, 0, -7, 3, -1, 7, -5, 5, 5, -5, 5);
+    } else if (s.kind === 'coin') {
       circle(0, 0, 9, '#ffbd18');
       ring(0, 0, 6, '#fff7b1');
     } else {

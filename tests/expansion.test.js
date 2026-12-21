@@ -74,7 +74,30 @@ test('火圈、蜂蜜和镜像换位触发真实场地效果', () => {
 test('骰子三连产生金币，普通游戏不采用演示点数', () => {
   const [p] = demo(16, '大奖', 43);
   assert.equal(p.kit.run, 0);
-  assert.equal(game.missiles.filter((s) => s.kind === 'coin').length, 28);
+  const coins = game.missiles.filter((s) => s.kind === 'coin');
+  assert.equal(coins.length, 28);
+  assert.ok(coins.every((s) => s.n === 4));
+  assert.equal(p.shield, 37);
+  for (const tick of [96, 138, 180]) {
+    run(tick - game.tickCount);
+    const wave = game.missiles.filter((s) => s.kind === 'crown' && s.born === tick);
+    assert.deepEqual(
+      wave.map((s) => s.target.i),
+      [1, 2],
+    );
+    assert.ok(wave.every((s) => s.n === 5));
+  }
+  run(100);
+  assert.ok(game.balls.slice(1).every((t) => t.maxHp - t.hp >= 15));
+  withGame({ ...createGame(), preview: true, team: [16, 12] }, () => {
+    resetMatch(1);
+    const gambler = game.balls[0];
+    gambler.hp = 1;
+    Object.assign(gambler.kit, { age: 599, run: 2, face: 1, demoFace: 1 });
+    step();
+    assert.equal(gambler.hp, 1);
+    assert.equal(gambler.shield, 9);
+  });
   withGame(createGame(), () => {
     game.team = [16, 12];
     resetMatch(1);
