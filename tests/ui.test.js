@@ -42,6 +42,8 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   const { step } = await import('../src/core/step.js');
   const { draw } = await import('../src/render/scene.js');
   const { roster } = await import('../src/config/roster.js');
+  assert.equal(roster[0].name, '剑客');
+  for (const role of roster) assert.doesNotMatch(role.name, /[<>]/);
   for (const role of roster) assert.ok(getElementById('role-list').innerHTML.includes(role.name));
   getElementById('settings').onclick();
   const click = (id, dataset) =>
