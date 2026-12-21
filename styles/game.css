@@ -152,7 +152,7 @@ time span {
   position: relative;
   overflow: hidden;
 }
-canvas {
+#arena {
   position: absolute;
   border: clamp(4px, 0.5vw, 7px) solid white;
   box-sizing: content-box;

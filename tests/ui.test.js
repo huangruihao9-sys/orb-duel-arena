@@ -27,6 +27,10 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   Object.assign(globalThis, {
     document: {
       getElementById,
+      createElement: () => ({
+        getContext: () => context,
+        toDataURL: () => 'data:image/png;base64,test',
+      }),
       querySelectorAll: () => [],
       querySelector: (q) => (q === 'main' ? getElementById('main') : null),
     },
@@ -53,9 +57,49 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
     const html = getElementById('detail').innerHTML;
     assert.ok(
       html.includes(roster[i].name) &&
-        html.includes('animateTransform') &&
+        html.includes('skill-demo') &&
+        html.includes('data:image/png') &&
         !html.includes('undefined'),
     );
+  }
+
+  const { beginPreview, endPreview, renderPreview } = await import('../src/render/preview.js');
+  const { C } = await import('../src/ui/dom.js');
+  const original = structuredClone(game);
+  const demoCtx = new Proxy(
+    { canvas: { style: {} }, createRadialGradient: () => demoCtx },
+    { get: (obj, key) => obj[key] ?? noop },
+  );
+  const canvas = { width: 1200, height: 440, getContext: () => demoCtx };
+  for (let id = 0; id < roster.length; id++) {
+    const match = beginPreview(id, canvas);
+    let triggered = false;
+    for (let frame = 0; frame < 190; frame++) {
+      renderPreview((frame * 1000) / 60);
+      const [actor, target] = match.balls;
+      triggered ||= Boolean(
+        [
+          actor.swing,
+          actor.target,
+          match.beams.length,
+          actor.bashAt,
+          actor.flowers.length,
+          target.frozen,
+          target.spark,
+          target.brokenHeart,
+          match.wells.length,
+          match.gusts.length,
+          match.boulders.length,
+          actor.disc,
+          actor.echo,
+        ][id],
+      );
+    }
+    assert.ok(triggered, roster[id].name + ' 技能未触发');
+    assert.ok(match.balls[1].hp < match.balls[1].maxHp, roster[id].name + ' 未命中');
+    endPreview();
+    assert.deepEqual(game, original);
+    assert.equal(C, context);
   }
   assert.deepEqual(game.team, [0, 1]);
   click('seats', { seat: 2 });

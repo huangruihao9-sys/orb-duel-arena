@@ -3,7 +3,7 @@ import { game } from '../core/state.js';
 import { start } from './hud.js';
 import { colors, roster } from '../config/roster.js';
 import { portrait } from '../render/portraits.js';
-import { preview, specialties } from '../render/preview.js';
+import { beginPreview, endPreview, specialties } from '../render/preview.js';
 
 export const seatLimit = 6;
 export function bindPicker() {
@@ -20,7 +20,7 @@ export function bindPicker() {
   cards.innerHTML = roster
     .map(
       (r, id) =>
-        `<button data-id="${id}" style="--t:${colors[id]}" aria-label="${r.name}">${portrait(id, 'card' + id)}<span>${r.name}</span></button>`,
+        `<button data-id="${id}" style="--t:${colors[id]}" aria-label="${r.name}">${portrait(id)}<span>${r.name}</span></button>`,
     )
     .join('');
   function show(id, force = false) {
@@ -30,10 +30,11 @@ export function bindPicker() {
     const r = roster[id],
       [skill, style, trigger] = specialties[id];
     detail.style.setProperty('--t', colors[id]);
-    detail.innerHTML = `<div class="bio"><div class="hero">${portrait(id, 'hero')}</div>
+    detail.innerHTML = `<div class="bio"><div class="hero">${portrait(id)}</div>
  <div class="info"><div class="identity"><h2>${r.name}</h2><b>♥ ${r.hp}</b><span>${style}</span></div>
  <h4>${skill} · ${trigger}</h4><p>${r.description}</p></div></div>
- <div class="showcase"><span>技能演示</span>${preview(id)}</div>`;
+ <div class="showcase"><span>技能演示</span><canvas id="skill-demo" width="1200" height="440" role="img" aria-label="${skill}技能演示"></canvas></div>`;
+    beginPreview(id, $('skill-demo'));
     $('assign').textContent = '将' + r.name + '放入 ' + (active + 1) + ' 号位';
   }
   function refresh() {
@@ -44,7 +45,7 @@ export function bindPicker() {
     seats.innerHTML = team
       .map(
         (id, i) =>
-          `<div class="seat" data-active="${i === active}"><button data-seat="${i}" aria-pressed="${i === active}"><i>0${i + 1}</i>${id == null ? '<span class="vacant">＋</span> 空位' : portrait(id, 'seat' + i) + roster[id].name}</button>${id != null ? '<button data-remove="' + i + '" aria-label="移除第' + (i + 1) + '位">×</button>' : ''}</div>`,
+          `<div class="seat" data-active="${i === active}"><button data-seat="${i}" aria-pressed="${i === active}"><i>0${i + 1}</i>${id == null ? '<span class="vacant">＋</span> 空位' : portrait(id) + roster[id].name}</button>${id != null ? '<button data-remove="' + i + '" aria-label="移除第' + (i + 1) + '位">×</button>' : ''}</div>`,
       )
       .join('');
   }
@@ -143,6 +144,7 @@ export function bindPicker() {
     show(team[0], true);
   };
   dialog.onclose = () => {
+    endPreview();
     clearTimeout(pending);
     detail.innerHTML = '';
     shown = -1;

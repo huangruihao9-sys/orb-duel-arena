@@ -1,3 +1,4 @@
+import { renderPreview } from './render/preview.js';
 import { dt, game } from './core/state.js';
 import { draw } from './render/scene.js';
 import { hudKey, start, state, update } from './ui/hud.js';
@@ -29,5 +30,6 @@ function frame(now) {
     }
     draw(game.mode === 1 || game.mode === 3 ? delta : 0);
   }
+  if (document.getElementById('options').open) renderPreview(now);
   requestAnimationFrame(frame);
 }

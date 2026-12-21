@@ -1,4 +1,3 @@
-// 时间轴独立于正式对局，浏览图鉴不会推进冷却或改变随机序列。
 export const specialties = [
   ['蓄势斩', '先手爆发', '撞墙强化'],
   ['血之契约', '持续吸血', '接触触发'],
@@ -14,134 +13,124 @@ export const specialties = [
   ['磁刃回旋', '往返追击', '6.5 秒出刃'],
   ['时印回溯', '回溯治疗', '2 秒回溯'],
 ];
-const move = (track, body) =>
-  `<g><animateTransform attributeName="transform" type="translate" values="${track}" dur="3.2s" repeatCount="indefinite"/>${body}</g>`;
-const line = (d, c = 'currentColor', w = 4) =>
-  `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
-const orb = (x, y, r, fill = 'currentColor') =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="#fff9" stroke-width="1.5"/>`;
-const flash = (body, opacity = '0;0;1;1;0;0') =>
-  `<g><animate attributeName="opacity" values="${opacity}" dur="3.2s" repeatCount="indefinite"/>${body}</g>`;
-const ring = (x, r) =>
-  `<circle cx="${x}" cy="60" r="${r}" stroke="currentColor" stroke-width="3" fill="none"/>`;
-const spin = (x, body, y = 60) =>
-  `<g><animateTransform attributeName="transform" type="rotate" from="0 ${x} ${y}" to="360 ${x} ${y}" dur="1.1s" repeatCount="indefinite"/>${body}</g>`;
-const label = (x, y, s) =>
-  `<text x="${x}" y="${y}" fill="currentColor" text-anchor="middle" font-size="16" font-weight="bold">${s}</text>`;
-const heart =
-  '<path d="M0 10 Q-24 -8 -9 -12 Q-3 -13 0 -7 Q8 -17 14 -9 Q20 0 0 10" fill="#ff88be"/>';
-export function preview(id) {
-  let actor = '85 60;85 54;85 60',
-    enemy = '352 60;352 60',
-    effect = '',
-    under = '';
-  const rush = '85 60;85 60;308 60;308 60;85 60;85 60';
-  const shove = '352 60;352 60;352 60;446 60;400 60;352 60';
-  const hit = flash(line('M370 38l12 -12 M378 60h20 M370 82l12 12', 'white'));
+import { createGame, game, dt, withGame } from '../core/state.js';
+import { resetMatch } from '../core/match.js';
+import { step } from '../core/step.js';
+import { draw } from './scene.js';
+import { withCanvas } from '../ui/dom.js';
+import { timeCycle } from '../skills/time.js';
+import { stormTime } from '../skills/lightning.js';
+import { magTime } from '../skills/magnet.js';
+import { iceDelay } from '../skills/frost.js';
+import { loveDelay } from '../skills/charm.js';
+import { orbitDelay } from '../skills/gravity.js';
+
+// 仅布置开局条件。碰撞、伤害、技能和全部画面走正常对战流程。
+export function setupDemo(id) {
+  game.team = id === 6 ? [6, 12, 11] : [id, id === 12 ? 11 : 12];
+  resetMatch(1);
+  const [p, t, extra] = game.balls;
+  Object.assign(p, { x: 112, y: 110, dx: 58, dy: 0 });
+  Object.assign(t, { x: 435, y: 110, dx: -48, dy: 0 });
   switch (id) {
     case 0:
-      actor = rush;
-      enemy = shove;
-      effect = flash(
-        line('M286 103 Q389 65 352 12', '#65deff', 13) +
-          line('M286 103 Q389 65 352 12', 'white', 5),
-      );
+      p.n = 7;
+      p.dx = 320;
+      t.dx = -120;
       break;
     case 1:
-      actor = rush;
-      effect = flash(
-        line('M320 52l12 16 3 -18 M320 69l12 -10', 'white') +
-          label(303, 23, '+ HP') +
-          label(364, 23, '− HP') +
-          move('352 60;301 60;352 60;301 60;352 60', orb(0, 0, 5)),
-      );
+      p.hp -= 12;
+      p.dx = 320;
+      t.dx = -160;
       break;
     case 2:
-      actor = '85 60;85 60;85 60;416 60;416 60;85 60';
-      enemy = '265 60;265 60';
-      under = ring(85, 36) + ring(416, 36);
-      effect = flash(line('M85 60H416', 'currentColor', 13) + line('M85 60H416', 'white'));
+      p.x = 66;
+      p.dx = 240;
+      t.x = 360;
+      t.dx = -65;
+      p.gates = [
+        { x: 245, y: 110, created: -3 },
+        { x: 510, y: 110, created: -1 },
+      ];
       break;
     case 3:
-      enemy = '352 60;240 60;142 60;336 60;352 60';
-      effect =
-        line('M102 18L120 30V67L102 99 86 107', 'currentColor', 8) +
-        flash(line('M128 60H211l-16 -16 M211 60l-16 16') + label(161, 21, '反伤'));
+      p.x = 70;
+      p.dx = -320;
+      p.shield = 12;
+      t.dx = -180;
       break;
     case 4:
-      enemy = '352 60;320 60;265 60;265 60;352 60';
-      under = ring(265, 39) + line('M265 97 Q206 77 229 35 M265 95 Q320 75 300 38');
-      effect = flash(
-        Array.from({ length: 7 }, (_, i) =>
-          orb(265 + 30 * Math.cos(i * 0.898), 60 + 30 * Math.sin(i * 0.898), 9),
-        ).join('') + label(88, 23, '+ HP'),
-      );
+      p.hp -= 10;
+      p.dx = -22;
+      t.dx = -160;
+      p.plants = [{ x: 225, y: 110, born: -685 }];
       break;
     case 5:
-      effect =
-        move('85 60;352 60;352 60;85 60', line('M-9 0H9 M0 -9V9', 'white')) +
-        flash(
-          line(
-            'M316 48L337 23 374 29 389 67 359 99 325 84Z M338 24L358 57 341 75 358 96',
-            'currentColor',
-            6,
-          ) + label(274, 28, '冰冻'),
-        ) +
-        hit;
+      p.charge = iceDelay - 48;
+      t.chill = 2;
       break;
     case 6:
-      effect =
-        flash(
-          line('M106 60L163 34 186 69 239 41 222 77 327 54', 'currentColor', 9) +
-            line('M106 60L163 34 186 69 239 41 222 77 327 54', 'white', 3),
-          '0;1;0;0;0;0',
-        ) +
-        flash(
-          spin(352, ring(352, 32) + line('M352 16l-6 13h12l-6 14 M352 76l-6 13h12l-6 14')) +
-            label(280, 32, '带电'),
-          '0;1;1;1;0;0',
-        ) +
-        flash(ring(446, 34) + line('M417 28L400 10 M415 80L393 95', 'white'), '0;0;0;0;1;0');
-      enemy = '352 60;352 60;352 60;352 60;446 60;352 60';
+      p.storm = stormTime - 54;
+      t.x = 275;
+      t.dx = -12;
+      t.y = 111;
+      Object.assign(extra, { x: 463, y: 134, dx: 20, dy: -16 });
       break;
     case 7:
-      enemy = '352 60;352 60;242 60;131 60;131 60;352 60';
-      effect =
-        move('85 60;352 60;242 33;131 24;131 24;85 60', heart) +
-        flash(label(182, 33, '心碎'), '0;0;0;1;1;0');
+      p.waitLove = loveDelay - 48;
       break;
     case 8:
-      under =
-        orb(257, 60, 45, '#04030c') +
-        spin(257, line('M209 60Q215 6 266 17 M305 60Q297 115 248 103', '#b9a5ff', 6));
-      enemy = '352 60;288 33;231 51;257 60;352 60';
-      effect = flash(ring(257, 52) + orb(257, 60, 30, '#d6c5ff'), '0;0;0;1;0');
+      p.orbit = orbitDelay - 48;
+      t.dy = 52;
+      t.dx = -95;
       break;
     case 9:
-      under = line('M85 48H264 M85 68H232 M114 85H278', '#31eed880');
-      effect = move('85 60;320 60;404 60;85 60', line('M-15 -32Q40 0 -15 32 M-30 -21Q10 0 -30 21'));
-      enemy = shove;
+      p.cool = 900;
+      p.dx = 136;
+      t.dx = -80;
       break;
     case 10:
-      effect =
-        move(
-          '352 -60;352 -40;352 50;352 59;352 175;352 175',
-          '<path d="M-32 -8L-13 -32 24 -27 36 11 6 32 -26 22Z" fill="#a46135" stroke="#ffc996" stroke-width="4"/>',
-        ) + flash(line('M217 92L274 71 308 100 352 67 398 97 441 79'));
+      p.cool = 900;
+      t.dx = -107;
       break;
     case 11:
-      effect =
-        move(
-          '85 60;352 46;421 59;352 73;85 60',
-          spin(0, line('M-28 0L0 -9 27 0 0 9Z', 'white', 5), 0),
-        ) + hit;
+      p.flux = magTime - 48;
+      t.dx = -30;
       break;
     case 12:
-      enemy = '352 60;352 60;253 60;172 60;352 60;352 60';
-      under =
-        ring(352, 37) + spin(352, line('M352 25V60L375 63')) + line('M172 60H352', '#ffbf3866');
-      effect = flash(label(87, 24, '+ HP') + label(260, 37, '回溯'), '0;0;0;0;1;0');
+      p.sand = timeCycle - 48;
+      t.dx = -210;
+      p.dx = 106;
       break;
   }
-  return `<svg class="demo" viewBox="0 0 480 120" aria-label="${specialties[id][0]}技能演示" role="img">${under}${move(enemy, orb(0, 0, 20, '#626573') + line('M-7 0H7', 'white', 3))}${move(actor, orb(0, 0, 22, id === 8 ? '#191429' : 'currentColor') + line('M-9 -4L-4 0 M9 -4L4 0', id === 8 ? 'white' : '#16161e', 4))}${effect}</svg>`;
+}
+let session;
+export function beginPreview(id, canvas) {
+  const match = { ...createGame(), preview: true, motion: false, W: 600, H: 220 };
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(canvas.width / match.W, 0, 0, canvas.height / match.H, 0, 0);
+  session = { match, id, ctx, last: null, carry: 0 };
+  withGame(match, () => setupDemo(id));
+  return match;
+}
+export function endPreview() {
+  session = null;
+}
+export function renderPreview(now) {
+  if (!session) return;
+  const s = session;
+  const delta = Math.min(0.08, (now - (s.last ?? now)) / 1000);
+  s.last = now;
+  withGame(s.match, () =>
+    withCanvas(s.ctx, () => {
+      if (game.elapsed >= (s.id === 6 ? 4.75 : s.id === 1 ? 4.1 : 3.25) || game.mode === 3)
+        setupDemo(s.id);
+      s.carry += delta;
+      while (s.carry >= dt && game.mode === 1) {
+        step();
+        s.carry -= dt;
+      }
+      draw(delta);
+    }),
+  );
 }

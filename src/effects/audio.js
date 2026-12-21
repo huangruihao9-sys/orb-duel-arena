@@ -1,3 +1,4 @@
+import { game } from '../core/state.js';
 import { impact } from './feedback.js';
 
 let ac,
@@ -22,7 +23,7 @@ function unlock() {
   bus.gain.value = 0.68;
 }
 function note(from, to, len, vol, type = 'sine', delay = 0) {
-  if (!aud || !ac) return;
+  if (game.preview || !aud || !ac) return;
   let t = ac.currentTime + delay,
     g = ac.createGain(),
     src,

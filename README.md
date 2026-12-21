@@ -4,7 +4,7 @@
 
 在黑底白框的竞技场里，选择两到六名角色自动对战。小球从随机位置沿随机方向出发，最后存活者获胜。可以调整场地比例、尺寸和播放速度。按空格暂停或继续，点击「?」查看当前角色说明。
 
-点击「选角与设置」，先选战斗位，再将鼠标停在角色卡上或轻触角色查看立绘、属性和循环技能演示。点击下方放入按钮确认选择。战斗位可以留空或重复使用同一角色，至少保留两名。横屏和竖屏切换场地的宽高方向，支持自定义尺寸。
+点击「选角与设置」，先选战斗位，再将鼠标停在角色卡上或轻触角色查看实战小球、属性和循环技能演示。点击下方放入按钮确认选择。战斗位可以留空或重复使用同一角色，至少保留两名。横屏和竖屏切换场地的宽高方向，支持自定义尺寸。
 
 项目使用原生 JavaScript ES 模块、Canvas 2D 和 Web Audio。没有运行时依赖，也没有构建步骤。
 
@@ -35,7 +35,7 @@ npm start
 
 建议按功能开分支，比如 `git switch -c feat/lightning`。两个人可以分别改雷击判定和电弧绘制，先约定事件数据的字段和单位。多人新增角色时，先约好 ID，由一人合并名单、碰撞优先级和主循环的调用顺序。
 
-选角菜单由 [picker.js](src/ui/picker.js) 管理。[portraits.js](src/render/portraits.js) 绘制角色立绘，[preview.js](src/render/preview.js) 定义独立的技能演示时间轴。新增角色时同步更新这两个模块及 [picker.css](styles/picker.css) 的布局。
+选角菜单由 [picker.js](src/ui/picker.js) 管理。[portraits.js](src/render/portraits.js) 直接调用实战的 drawBall 生成选角缩略图，[preview.js](src/render/preview.js) 在独立对局中预设冷却与站位，再调用正式的 step 和 draw 演示技能。新增角色时同步更新这两个模块及 [picker.css](styles/picker.css) 的布局。
 
 ## 角色索引
 
