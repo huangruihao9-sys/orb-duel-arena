@@ -156,8 +156,17 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
   const card = { dataset: { id: 7 }, contains: () => false };
   cards.onpointerover({ target: { closest: () => card }, pointerType: 'mouse' });
   await new Promise((resolve) => setTimeout(resolve, 250));
-  assert.ok(getElementById('detail').innerHTML.includes(roster[7].name));
+  assert.ok(getElementById('detail').innerHTML.includes(roster[6].name));
+  assert.equal(getElementById('seat-count').textContent, '2 / 8 人');
+  click('seats', { seat: 0 });
   assert.equal(getElementById('seats').innerHTML, beforeHover);
+  click('cards', { id: 6 });
+  click('seats', { seat: 2 });
+  assert.equal(getElementById('seat-count').textContent, '2 / 8 人');
+  click('cards', { id: 7 });
+  click('cards', { id: 6 });
+  click('seats', { seat: 2 });
+  click('seats', { seat: 3 });
   assert.equal(getElementById('seat-count').textContent, '3 / 8 人');
   getElementById('portrait').onclick();
   getElementById('apply').onclick();
@@ -166,8 +175,10 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
   assert.ok(game.H > game.W);
   getElementById('settings').onclick();
   getElementById('landscape').onclick();
-  click('seats', { seat: 3 });
-  for (const id of [6, 10, 12, 3, 9]) click('cards', { id });
+  for (const [i, id] of [6, 10, 12, 3, 9].entries()) {
+    click('cards', { id });
+    click('seats', { seat: i + 3 });
+  }
   assert.equal(getElementById('seat-count').textContent, '8 / 8 人');
   getElementById('apply').onclick();
   assert.deepEqual(game.team, [0, 1, 6, 6, 10, 12, 3, 9]);

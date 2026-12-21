@@ -81,7 +81,7 @@
   border-radius: 9px;
   gap: 0;
 }
-.seat[data-active='true'] {
+.seat[data-ready='true'] {
   border-color: var(--y);
   background: #322c17;
 }
@@ -99,7 +99,7 @@
   font: italic bold 13px monospace;
   color: #999ca9;
 }
-.seat[data-active='true'] i {
+.seat[data-ready='true'] i {
   color: var(--y);
 }
 .seat [data-remove] {
@@ -108,7 +108,11 @@
   color: #bbb;
   font-size: 19px;
 }
-.seat button:hover {
+.seat button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.seat button:enabled:hover {
   background: #ffffff0c;
 }
 .art {

@@ -21,7 +21,7 @@ export function bindPicker() {
   const width = $('wide'),
     height = $('tall');
   let team = [],
-    active = 0,
+    locked = null,
     shown = -1;
   const members = () => team.filter((id) => id != null);
   cards.innerHTML = roster
@@ -72,16 +72,18 @@ export function bindPicker() {
   }
   function refresh() {
     const n = members().length;
-    for (const el of cards.children) el.setAttribute('aria-pressed', team.includes(+el.dataset.id));
+    for (const el of cards.children) el.setAttribute('aria-pressed', locked === +el.dataset.id);
     $('active-seat').textContent =
-      '当前 ' + (active + 1) + ' 号位 · ' + (roster[team[active]]?.name ?? '空位');
+      locked == null
+        ? '点击角色锁定预览'
+        : roster[locked].name + (n === seatLimit ? ' · 请先腾出空位' : ' · 点击空位上场');
     $('seat-count').textContent = n + ' / ' + seatLimit + ' 人';
     $('apply').disabled = n < 2;
     $('apply').textContent = n < 2 ? '至少选择两人' : '开始对战 · ' + n + ' 人';
     seats.innerHTML = team
       .map(
         (id, i) =>
-          `<div class="seat" data-active="${i === active}"><button data-seat="${i}" aria-pressed="${i === active}"><i>0${i + 1}</i>${id == null ? '<span class="vacant">＋</span> 空位' : portrait(id) + roster[id].name}</button>${id != null ? '<button data-remove="' + i + '" aria-label="移除第' + (i + 1) + '位">×</button>' : ''}</div>`,
+          `<div class="seat" data-ready="${id == null && locked != null}"><button data-seat="${i}" ${id != null || locked == null ? 'disabled' : ''}><i>0${i + 1}</i>${id == null ? '<span class="vacant">＋</span> 空位' : portrait(id) + roster[id].name}</button>${id != null ? '<button data-remove="' + i + '" aria-label="移除第' + (i + 1) + '位">×</button>' : ''}</div>`,
       )
       .join('');
   }
@@ -90,11 +92,14 @@ export function bindPicker() {
     const button = e.target.closest('button');
     if (!button) return;
     if (button.dataset.remove != null) {
-      active = +button.dataset.remove;
-      team[active] = null;
-    } else active = +button.dataset.seat;
+      team[+button.dataset.remove] = null;
+    } else {
+      const seat = +button.dataset.seat;
+      if (locked == null || team[seat] !== null) return;
+      team[seat] = locked;
+      locked = null;
+    }
     refresh();
-    show(team[active] ?? shown, true);
   };
   function browse(e) {
     const el = e.target.closest('[data-id]');
@@ -104,7 +109,7 @@ export function bindPicker() {
   let pending;
   cards.onpointerover = (e) => {
     const el = e.target.closest('[data-id]');
-    if (!el || el.contains(e.relatedTarget) || e.pointerType === 'touch') return;
+    if (locked != null || !el || el.contains(e.relatedTarget) || e.pointerType === 'touch') return;
     clearTimeout(pending);
     pending = setTimeout(() => show(+el.dataset.id), 220);
   };
@@ -114,7 +119,7 @@ export function bindPicker() {
   };
   cards.onfocusin = (e) => {
     clearTimeout(pending);
-    browse(e);
+    if (locked == null) browse(e);
   };
 
   cards.onclick = (e) => {
@@ -122,9 +127,7 @@ export function bindPicker() {
     const el = e.target.closest('[data-id]');
     if (!el) return;
     const id = +el.dataset.id;
-    team[active] = id;
-    const next = team.findIndex((id) => id == null);
-    if (next !== -1) active = next;
+    locked = locked === id ? null : id;
     refresh();
     show(id);
   };
@@ -178,7 +181,7 @@ export function bindPicker() {
   width.oninput = height.oninput = sync;
   $('settings').onclick = () => {
     team = Array.from({ length: seatLimit }, (_, i) => game.team[i] ?? null);
-    active = 0;
+    locked = null;
     size(game.W, game.H);
     refresh();
     dialog.showModal();
