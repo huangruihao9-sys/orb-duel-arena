@@ -131,10 +131,10 @@ test('横竖场地和最小正方形下，4 到 8 球可正常开局并结束', 
       [350, 350],
     ])
       for (let n = 4; n <= 8; n++)
-        for (let j = 0; j < 13; j++) {
+        for (let j = 0; j < roster.length; j++) {
           game.W = w;
           game.H = h;
-          game.team = Array.from({ length: n }, (_, i) => (i * 3 + j) % 13);
+          game.team = Array.from({ length: n }, (_, i) => (i * 3 + j) % roster.length);
           resetMatch(1);
           for (const a of game.balls)
             for (const b of game.balls)

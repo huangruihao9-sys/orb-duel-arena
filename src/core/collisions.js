@@ -8,6 +8,8 @@ import { yellow } from '../config/roster.js';
 import { burst } from '../effects/feedback.js';
 import { strike } from '../skills/sword.js';
 
+import { lose } from '../skills/expansion/defense.js';
+import { phased, onContact } from '../skills/expansion/index.js';
 function clash(a, b) {
   if (heartbreak(a, b)) {
     free(a, b);
@@ -33,9 +35,9 @@ function touch(a, b) {
       strike(x, y);
   for (const x of [a, b])
     if (x.hp) {
-      x.hp--;
-      burst(x, 'white', '−1');
+      if (lose(x, 1)) burst(x, 'white', '−1');
     }
+  if (a.hp && b.hp && game.extras.length) onContact(a, b);
   for (const x of [a, b]) if (!x.hp && (x.held || x.target)) release(x.held || x);
   if (!a.hp || !b.hp) return false;
   for (const x of [a, b])
@@ -63,7 +65,7 @@ function resolveCollisions() {
         let x = b.x - a.x,
           y = b.y - a.y,
           d = Math.hypot(x, y);
-        if (d > 2 * R) {
+        if (d > 2 * R || phased(a) || phased(b)) {
           a.touch.delete(b);
           continue;
         }

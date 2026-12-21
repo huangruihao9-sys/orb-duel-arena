@@ -90,23 +90,25 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
       if (id === 3) broken ||= Boolean(actor.breakAt);
       if (id === 10) cracked ||= actor.cool > 160 && !actor.fault && match.elapsed > 2.2;
       if (id === 12) restored ||= Boolean(actor.echo) && actor.hp === actor.maxHp;
-      triggered ||= Boolean(
-        [
-          actor.swing,
-          actor.target,
-          match.beams.length,
-          actor.bashAt,
-          actor.flowers.length,
-          target.frozen,
-          target.spark,
-          target.brokenHeart,
-          match.wells.length,
-          match.gusts.length,
-          match.boulders.length,
-          actor.disc,
-          actor.echo,
-        ][id],
-      );
+      triggered ||=
+        Boolean(actor.kit?.last) ||
+        Boolean(
+          [
+            actor.swing,
+            actor.target,
+            match.beams.length,
+            actor.bashAt,
+            actor.flowers.length,
+            target.frozen,
+            target.spark,
+            target.brokenHeart,
+            match.wells.length,
+            match.gusts.length,
+            match.boulders.length,
+            actor.disc,
+            actor.echo,
+          ][id],
+        );
     }
     if (id === 6) assert.ok(transferred && exploded, '电火花未传递和引爆');
     if (id === 3) assert.ok(broken, '未触发破盾');

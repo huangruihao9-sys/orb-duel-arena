@@ -4,7 +4,9 @@ import { shatter } from '../config/shield.js';
 import { drain, note } from '../effects/audio.js';
 import { burst, impact } from '../effects/feedback.js';
 
-function hurt(b, n, heal, tint = gold, source = heal) {
+import { lose } from '../skills/expansion/defense.js';
+function hurt(b, n, heal, tint = gold, source = heal, shared = false) {
+  if (!b.hp || b.kit?.fury > game.tickCount) return;
   let block = Math.min(b.shield, n);
   let broken = false;
   if (block) {
@@ -23,8 +25,7 @@ function hurt(b, n, heal, tint = gold, source = heal) {
     burst(b, orange, '挡 ' + block);
     note(390, 205, 0.16, 0.1, 'triangle');
   }
-  n = Math.min(n, b.hp);
-  b.hp -= n;
+  n = lose(b, n, source, shared);
   if (n) burst(b, heal ? red : tint, '−' + n);
   if (heal) {
     drain(heal);
@@ -33,7 +34,7 @@ function hurt(b, n, heal, tint = gold, source = heal) {
     heal.hp += h;
     if (h) burst(heal, '#52efa4', '+' + h);
   }
-  if (broken) {
+  if (broken && b.v === 3) {
     b.breakAt = game.elapsed;
     impact(6);
     note(2400, 90, 0.33, 0.24, 'noise');
@@ -62,8 +63,8 @@ function release(a) {
   a.target = b.held = null;
   free(a, b);
 }
-function applyImpact(b, amount, owner) {
-  hurt(b, amount, null, cyan, owner);
+function applyImpact(b, amount, owner, shared = false) {
+  hurt(b, amount, null, cyan, owner, shared);
   for (const x of [b, owner]) if (!x.hp && (x.held || x.target)) release(x.held || x);
 }
 

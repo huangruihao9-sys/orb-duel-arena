@@ -170,7 +170,7 @@
 }
 #cards {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 7px;
 }
 #cards button {
@@ -187,7 +187,7 @@
   border-color: #34363f;
 }
 #cards .art {
-  width: min(95%, 70px);
+  width: min(95%, 58px);
   transition: transform 0.2s;
 }
 #cards button[aria-pressed='true'] {
@@ -328,6 +328,7 @@ main.vertical {
     padding: 12px;
   }
   #cards {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
   }
   #cards button {
@@ -531,6 +532,9 @@ main.vertical {
 }
 
 @media (max-width: 480px) {
+  #cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
   #seats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -576,7 +580,7 @@ main.vertical {
     margin-bottom: 7px;
   }
   #cards .art {
-    width: min(88%, 7.5vh);
+    width: min(88%, 6.2vh);
   }
   #cards button {
     padding-block: 3px 5px;

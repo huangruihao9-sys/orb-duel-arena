@@ -99,6 +99,8 @@ function statusText(b) {
       '<b style="color:#ff9acb">魅惑 ' + (Math.ceil(b.loveLeft / 12) / 10).toFixed(1) + ' 秒</b>'
     );
   if (b.push) return '<b style="color:#35f6e4">击退中</b>';
+  if (b.stasis > game.tickCount) return '药剂冰封';
+  if (b.kit) return extraStatus(b);
   if (b.v === 12)
     return b.mark
       ? (b.mark.selfHp > b.hp ? '回血 +' + (b.mark.selfHp - b.hp) + ' · ' : '') +
@@ -166,12 +168,37 @@ function statusText(b) {
       : '吸血 <b>' + (3 + b.n) + ' 秒</b>' + (b.reserve ? ' · 血库 ' + b.reserve : '');
   return weapons[tier(b.n)] + ' ' + b.n + '层' + ' · 攻击 <b>' + attack(b) + '</b>';
 }
+function extraStatus(b) {
+  const k = b.kit;
+  if (k.fury > game.tickCount)
+    return '不屈 ' + ((k.fury - game.tickCount) / 120).toFixed(1) + ' 秒';
+  if (b.v === 24 && k.phase > game.tickCount) return '虚化中';
+  if (k.collapse) return '围城收缩';
+  const period = [0, 480, 720, 600, 720, 480, 720, 480, 520, 300, 600, 720][b.v - 13];
+  const title = [
+    '火径 ' + k.units.length,
+    '蜂群',
+    k.image ? '镜像中' : '映照',
+    k.face ? k.face + ' 点 · 盾 ' + b.shield : '掷骰',
+    '感染 ' + k.hits.size + ' 人',
+    k.flow === 1 ? '退潮' : '涨潮',
+    '牵线',
+    '子球 ' + k.units.length,
+    '猛冲',
+    ['红药', '蓝药', '金药'][k.phase % 3],
+    '墙 ' + k.units.length + '/4',
+    '虚化',
+  ][b.v - 13];
+  return title + (period ? ' · ' + Math.ceil((period - k.age) / 120) + ' 秒' : '');
+}
 function hudKey() {
   return [
     game.mode,
     Math.floor(game.tickCount / 120),
     ...game.balls.flatMap((b) => [
       b.hp,
+      b.kit ? extraStatus(b) : 0,
+      b.stasis > game.tickCount,
       Math.floor(b.cool / 12),
       Math.floor(b.storm / 12),
       !!b.fault,

@@ -61,11 +61,15 @@ export function bindPicker() {
         const text =
           id === 1
             ? '血库 ' + (actor.reserve || 0) + '/6'
-            : id === 3
-              ? '盾 ' + actor.shield
-              : id === 0
-                ? actor.n + ' 层'
-                : '技能演示';
+            : id === 16
+              ? actor.kit.face
+                ? actor.kit.face + ' 点 · 盾 ' + actor.shield
+                : '掷骰'
+              : id === 3
+                ? '盾 ' + actor.shield
+                : id === 0
+                  ? actor.n + ' 层'
+                  : '技能演示';
         if (status.textContent !== text) status.textContent = text;
       },
     );

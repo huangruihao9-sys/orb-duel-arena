@@ -15,6 +15,7 @@ import { magArt } from './magnet.js';
 import { clockArt, goldFace } from './time.js';
 import { R, game } from '../core/state.js';
 
+import { insignia } from './expansion/insignia.js';
 function drawBall(b) {
   let col = colors[b.v],
     other =
@@ -27,6 +28,7 @@ function drawBall(b) {
   C.save();
   C.translate(b.x, b.y);
 
+  if (b.v === 24) C.globalAlpha = b.kit.phase > game.tickCount ? 0.42 : 0.74;
   C.shadowColor = col;
   C.shadowBlur = b.target ? 36 : 17;
   circle(
@@ -53,9 +55,14 @@ function drawBall(b) {
   if (b.v === 12) goldFace();
   if (b.v === 8) circle(0, 0, R - 3, '#04050b');
   if (b.v === 1) circle(-9, -12, 5, '#ff7884');
-  label(b.hp, 0, 1, b.v && b.v !== 6 && b.v !== 9 && b.v !== 12 ? 'white' : '#111', 21);
+  if (b.kit) insignia(b);
+  label(b.hp, 0, 1, b.kit || (b.v && b.v !== 6 && b.v !== 9 && b.v !== 12) ? 'white' : '#111', 21);
   let swing = b.swing && b.swing.t < 0.25 ? b.swing : null;
   C.rotate(swing ? swing.angle : angle);
+  if (b.kit) {
+    C.restore();
+    return;
+  }
   if (b.v === 12) {
     clockArt(b, angle);
   } else if (b.v === 11) {

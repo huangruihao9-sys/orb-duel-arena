@@ -54,6 +54,20 @@ npm start
 | 10 | 岩铸者 | [rock.js](src/skills/rock.js) | [rock.js](src/render/rock.js) |
 | 11 | 磁刃师 | [magnet.js](src/skills/magnet.js) | [magnet.js](src/render/magnet.js) |
 | 12 | 时序师 | [time.js](src/skills/time.js) | [time.js](src/render/time.js) |
+| 13 | 焚天者 | [ember.js](src/skills/expansion/ember.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 14 | 蜂群女王 | [hive.js](src/skills/expansion/hive.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 15 | 镜像师 | [mirror.js](src/skills/expansion/mirror.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 16 | 赌徒 | [dice.js](src/skills/expansion/dice.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 17 | 瘟疫使 | [plague.js](src/skills/expansion/plague.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 18 | 潮汐师 | [tide.js](src/skills/expansion/tide.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 19 | 傀儡师 | [puppet.js](src/skills/expansion/puppet.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 20 | 分裂者 | [split.js](src/skills/expansion/split.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 21 | 狂战士 | [rage.js](src/skills/expansion/rage.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 22 | 炼金术士 | [brew.js](src/skills/expansion/brew.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 23 | 建筑师 | [builder.js](src/skills/expansion/builder.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+| 24 | 幽灵 | [ghost.js](src/skills/expansion/ghost.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+
+新增角色的颜色、生命值、技能标签与说明在 [expansion.js](src/config/expansion.js)。[技能入口](src/skills/expansion/index.js) 初始化每个角色的独立状态，并按固定步长更新。碰撞和濒死判定分别接入 `onContact` 与 [lose](src/skills/expansion/defense.js)。[技能预览](src/render/expansion/demos.js) 使用相同的战斗逻辑，只在演示中指定骰子点数和镜像换位结果。
 
 ## 从入口追踪一场对战
 
@@ -65,9 +79,9 @@ npm start
 
 ## 常见修改
 
-- **改血量**。调整 `roster.js` 的 `hp`。状态栏和角色说明自动读取该值。
+- **改血量**。调整 `roster.js` 或 `expansion.js` 的 `hp`。状态栏和角色说明自动读取该值。
 - **改技能**。例如修改雷击间隔，编辑 [lightning.js](src/skills/lightning.js) 中的 `stormTime`，单位为逻辑步。8.2 秒对应 984 步。同步更新 `roster.js` 的文字说明。壁垒的共享参数在 [config/shield.js](src/config/shield.js)。
-- **加角色**。在 `roster` 和 `colors` 末尾追加条目，保留旧 ID。添加技能模块和初始状态，在 `step.js` 或 `collisions.js` 接入。检查 `render/scene.js` 的绘制顺序、`render/ball.js` 的外观分支、`ui/hud.js` 的 `statusText` 与 `hudKey`。按需添加音效和测试。选角菜单由名单自动生成。
+- **加角色**。在 `src/config/expansion.js` 和 `src/skills/expansion/index.js` 的技能表末尾追加条目，保留旧 ID。添加技能模块和初始状态，在 `step.js` 或 `collisions.js` 接入。检查 `render/scene.js` 的绘制顺序、`render/ball.js` 的外观分支、`ui/hud.js` 的 `statusText` 与 `hudKey`。按需添加音效和测试。选角菜单由名单自动生成。
 
 ## 验证修改
 
@@ -75,7 +89,7 @@ npm start
 npm test
 ```
 
-[对战测试](tests/battle.test.js) 覆盖持续碰撞、剑客先手、时印回血、电火花转移，并用固定随机种子跑全部单挑组合和轮换三球对战及不同朝向的 4～8 球对战，检查能否正常结束、数值是否合法。它不衡量胜率。
+[对战测试](tests/battle.test.js) 覆盖持续碰撞、剑客先手、时印回血、电火花转移，并用固定随机种子跑全部单挑组合和轮换三球对战及不同朝向的 4～8 球对战，检查能否正常结束、数值是否合法。它不衡量胜率。[扩展角色测试](tests/expansion.test.js) 检查火圈、断弦、子球接替、掷骰、围城等效果。
 
 [界面测试](tests/ui.test.js) 使用模拟 DOM 和 Canvas 检查启动、设置、暂停和角色绘制调用。提交前请在浏览器里再检查一次窄屏布局、真实音效、震屏和全屏操作。
 

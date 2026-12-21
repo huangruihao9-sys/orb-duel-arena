@@ -1,3 +1,4 @@
+import { expansion } from './expansion.js';
 const red = '#ff3449',
   gold = '#ffdb39',
   violet = '#ba77ff',
@@ -25,6 +26,7 @@ const colors = [
   brown,
   steel,
   amber,
+  ...expansion.map((r) => r.color),
 ];
 // 数组下标是角色 ID。新增角色请追加，避免已有技能指向错误的角色。
 const roster = [
@@ -119,6 +121,7 @@ const roster = [
     description:
       '每 8.65 秒给随机敌人留下时印，2 秒后目标回到标记位置并恢复原方向。根据位移造成 9～21 点伤害，额外造成目标护盾值 85% 的伤害。回溯时，时序师若仍存活，恢复自己在这 2 秒内损失的全部生命。目标期间净损失的生命会再结算一次，最多 5 点。回溯打断吸血与击退，清除期间新开的传送门及未成熟的新种子。',
   },
+  ...expansion,
 ];
 const health = roster.map((r) => r.hp),
   roles = roster.map((r) => r.name);

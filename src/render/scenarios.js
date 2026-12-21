@@ -44,6 +44,7 @@ const well = (p, t) => {
   t.dx = -95;
 };
 
+import { expansionDemos } from './expansion/demos.js';
 export const scenes = [
   weapons.map((name, i) =>
     scene(
@@ -375,6 +376,7 @@ export const scenes = [
       [2],
     ),
   ],
+  ...expansionDemos(scene, at),
 ];
 
 export function setupDemo(id, stage = 0) {

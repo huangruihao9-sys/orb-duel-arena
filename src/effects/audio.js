@@ -52,7 +52,13 @@ function note(from, to, len, vol, type = 'sine', delay = 0) {
   src.start(t);
   src.stop(t + len + 0.01);
 }
+export const tones = [185, 490, 1100, 780, 126, 200, 330, 660, 110, 905, 155, 575];
 function bounce(b) {
+  if (b.kit) {
+    const hz = tones[b.v - 13];
+    note(hz * 1.4, hz, 0.11, 0.075, b.v === 23 ? 'square' : 'sine');
+    return;
+  }
   if (b.v === 12) {
     note(960, 680, 0.1, 0.065, 'triangle');
     return;

@@ -1,6 +1,7 @@
 import { health, roles } from '../config/roster.js';
 import { R, game, pi } from './state.js';
 
+import { initExpansion } from '../skills/expansion/index.js';
 function spawnPoints(count) {
   const pad = R + 12,
     gap = Math.max(4 * R, Math.min(game.W, game.H) * (count > 3 ? 0.27 : 0.38)),
@@ -74,6 +75,7 @@ function resetMatch(m = 0) {
     trail: [],
     lock: new Map(),
   }));
+  initExpansion();
   randomLaunch();
 }
 function aim(b, a, spread) {

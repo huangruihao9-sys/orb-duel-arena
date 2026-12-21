@@ -17,6 +17,8 @@ import { resolveCollisions } from './collisions.js';
 import { tickDrain } from '../skills/vampire.js';
 import { charms } from '../skills/charm.js';
 
+import { expansionStep, phased, speed } from '../skills/expansion/index.js';
+import { barriers } from '../skills/expansion/builder.js';
 // 顺序影响同一帧的击杀、控制和反伤，调整前先跑回归测试。
 function step() {
   game.tickCount++;
@@ -36,6 +38,7 @@ function step() {
   landslide();
   magnetism();
   timeMagic();
+  expansionStep();
   if (game.balls.filter((b) => b.hp).length < 2) {
     game.finish = 0.38;
     game.mode = 3;
@@ -45,7 +48,7 @@ function moveBalls() {
   for (let b of game.balls) {
     if (b.push && (game.tickCount > b.until || !b.push.hp || b.held || b.target || b.frozen))
       b.push = null;
-    if (!b.hp || b.held || b.target || b.frozen) continue;
+    if (!b.hp || b.held || b.target || b.frozen || b.stasis > game.tickCount) continue;
     let pace = b.push ? 2.5 : 1;
     if (b.adore && !b.push) {
       let d = Math.atan2(b.adore.y - b.y, b.adore.x - b.x);
@@ -55,11 +58,22 @@ function moveBalls() {
     }
     if (!b.push) pace *= 1 - 0.07 * b.chill;
     if (game.wells.length) gravityMove(b);
+    pace *= speed(b);
     b.x += b.dx * dt * pace;
     b.y += b.dy * dt * pace;
     b.trail.unshift([b.x, b.y]);
     b.trail.length = Math.min(24, b.trail.length);
-    let wall = false;
+    if (phased(b)) {
+      if (b.x < 0 || b.y < 0 || b.x > game.W || b.y > game.H) {
+        b.x = (b.x + game.W) % game.W;
+        b.y = (b.y + game.H) % game.H;
+        b.trail = [];
+      }
+      continue;
+    }
+    const barrier = game.builders.length && barriers(b);
+    let wall = barrier;
+    if (!b.hp) continue;
     for (let [p, max] of [
       ['x', game.W],
       ['y', game.H],
@@ -79,7 +93,7 @@ function moveBalls() {
       bounce(b);
       burst(b, colors[b.v]);
       let targets = game.balls.filter((x) => x !== b && x.hp && !x.target && !x.held);
-      if (targets.length && Math.random() < 0.1)
+      if (!barrier && targets.length && Math.random() < 0.1)
         aim(b, targets[Math.floor(Math.random() * targets.length)], 0.16);
       if (b.x === R || b.x === game.W - R) b.dx = (b.x === R ? 1 : -1) * Math.abs(b.dx);
       if (b.y === R || b.y === game.H - R) b.dy = (b.y === R ? 1 : -1) * Math.abs(b.dy);

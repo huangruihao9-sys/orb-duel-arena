@@ -15,6 +15,7 @@ import { gardenArt } from './garden.js';
 import { gateArt } from './portal.js';
 import { wellArt } from './gravity.js';
 
+import { fields } from './expansion/fields.js';
 function fieldMarks() {
   for (const p of game.balls)
     if (p.hp) {
@@ -75,6 +76,7 @@ function draw(delta) {
       'px)'
     : 'none';
   fieldMarks();
+  fields();
   rockField();
   wellArt();
   gateArt();
@@ -92,8 +94,8 @@ function draw(delta) {
       }
       C.globalAlpha = 1;
     }
-  for (let v of [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1])
-    for (let b of game.balls) if (b.hp && b.v === v) drawBall(b);
+  for (const b of game.balls) if (b.hp && b.v !== 1) drawBall(b);
+  for (const b of game.balls) if (b.hp && b.v === 1) drawBall(b);
   fallingRock();
   discArt();
   combatArt(delta);

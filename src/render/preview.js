@@ -1,3 +1,4 @@
+import { expansion } from '../config/expansion.js';
 export const specialties = [
   ['蓄势斩', '先手爆发', '撞墙强化'],
   ['血之契约', '持续吸血', '接触触发'],
@@ -12,6 +13,7 @@ export const specialties = [
   ['地裂陨击', '预判范围', '8 秒落岩'],
   ['磁刃回旋', '往返追击', '6.5 秒出刃'],
   ['时印回溯', '回溯治疗', '2 秒回溯'],
+  ...expansion.map((r) => r.specialty),
 ];
 import { createGame, game, dt, withGame } from '../core/state.js';
 import { step } from '../core/step.js';
