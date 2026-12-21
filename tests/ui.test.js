@@ -63,7 +63,8 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
     );
   }
 
-  const { beginPreview, endPreview, renderPreview } = await import('../src/render/preview.js');
+  const { beginPreview, replayPreview, endPreview, renderPreview } =
+    await import('../src/render/preview.js');
   const { C } = await import('../src/ui/dom.js');
   const original = structuredClone(game);
   const demoCtx = new Proxy(
@@ -73,10 +74,22 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   const canvas = { width: 1200, height: 440, getContext: () => demoCtx };
   for (let id = 0; id < roster.length; id++) {
     const match = beginPreview(id, canvas);
-    let triggered = false;
+    let triggered = false,
+      transferred = false,
+      exploded = false,
+      broken = false,
+      cracked = false,
+      restored = false;
     for (let frame = 0; frame < 190; frame++) {
       renderPreview((frame * 1000) / 60);
       const [actor, target] = match.balls;
+      if (id === 6) {
+        transferred ||= Boolean(match.balls[2].spark);
+        exploded ||= Boolean(match.balls[2].pop);
+      }
+      if (id === 3) broken ||= Boolean(actor.breakAt);
+      if (id === 10) cracked ||= actor.cool > 160 && !actor.fault && match.elapsed > 2.2;
+      if (id === 12) restored ||= Boolean(actor.echo) && actor.hp === actor.maxHp;
       triggered ||= Boolean(
         [
           actor.swing,
@@ -95,12 +108,28 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
         ][id],
       );
     }
+    if (id === 6) assert.ok(transferred && exploded, '电火花未传递和引爆');
+    if (id === 3) assert.ok(broken, '未触发破盾');
+    if (id === 10) assert.ok(cracked, '未触发地裂');
+    if (id === 12) assert.ok(restored, '未触发时印回血');
     assert.ok(triggered, roster[id].name + ' 技能未触发');
     assert.ok(match.balls[1].hp < match.balls[1].maxHp, roster[id].name + ' 未命中');
     endPreview();
     assert.deepEqual(game, original);
     assert.equal(C, context);
   }
+  const stages = [];
+  const sword = beginPreview(0, canvas, (n) => stages.push(n));
+  for (let frame = 0; frame < 430; frame++) renderPreview((frame * 1000) / 60);
+  assert.deepEqual(stages.slice(0, 5), [0, 1, 2, 3, 0]);
+  for (let level = 0; level < 4; level++) {
+    replayPreview(level);
+    for (let frame = 0; frame < 46; frame++) renderPreview((frame * 1000) / 60);
+    assert.equal(sword.balls[0].swing.level, level);
+    if (level === 1) assert.equal(sword.balls[1].shield, 0);
+    if (level >= 2) assert.ok(sword.balls[2].hp < sword.balls[2].maxHp);
+  }
+  endPreview();
   assert.deepEqual(game.team, [0, 1]);
   click('seats', { seat: 2 });
   click('cards', { id: 6 });
