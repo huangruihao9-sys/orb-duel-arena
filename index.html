@@ -27,10 +27,11 @@ dialog{width:min(440px,94vw);background:#141416;color:white;border:1px solid #42
 <label>宽度 <output id=ow></output></label><input id=wide type=range min=350 max=1500 step=10>
 <label>高度 <output id=oh></output></label><input id=tall type=range min=350 max=1000 step=10>
 <label class=row><input type=checkbox checked style="width:19px;height:19px" id=motion>命中震屏与设备振动</label><button class=primary id=apply>应用并开战</button></dialog>
-<dialog id=rules><h2>角色说明</h2><p><b style="color:white">剑客</b>　初始攻击 1，每次撞墙 +8。贴身时优先出刀，随后重置。攻击达到 30 换菜刀，达到 60 换太刀，达到 90 换光剑。</p><p><b style="color:var(--r)">吸血鬼</b>　贴身吸血 3 秒，每次撞墙延长下一次吸血 1 秒。咬住即造成 1 点伤害，此后每秒伤害增加 1，等量回血，最多 100 血。松口后重置。</p><p><b style="color:#c58aff">时空使</b>　每 3 秒留下一个传送门，最多保留最近 8 个。至少有两个门时，离开后再碰自己的门，就会随机传到另一个门。两门之间的光束持续 2 秒，每名对手每束只受一次 45 点伤害。</p><p>三球自由混战，最后存活者获胜。空格键可暂停或继续。</p><button class=primary onclick="this.closest('dialog').close()">知道了</button></dialog>
+<dialog id=rules><h2>角色说明</h2><p><b style="color:white">剑客</b>　100 血。初始攻击 1，每次撞墙 +8。贴身时优先出刀，随后重置。攻击达到 30 换菜刀，达到 60 换太刀，达到 90 换光剑。</p><p><b style="color:var(--r)">吸血鬼</b>　98 血。贴身吸血 3 秒，每次撞墙延长下一次吸血 1 秒。咬住即造成 1 点伤害，此后每秒伤害增加 1，等量回血，最多回到自身血量上限。松口后重置。</p><p><b style="color:#c58aff">时空使</b>　105 血。每 3 秒留下一个传送门，最多保留最近 8 个。至少有两个门时，离开后再碰自己的门，就会随机传到另一个门。两门之间的光束持续 2 秒，每名对手每束只受一次 45 点伤害。</p><p>三球自由混战，最后存活者获胜。空格键可暂停或继续。</p><button class=primary onclick="this.closest('dialog').close()">知道了</button></dialog>
 <script>
 const $=id=>document.getElementById(id), C=$('arena').getContext('2d'),R=28,dt=1/120,red='#ff3449',gold='#ffdb39',pi=Math.PI
 let W=1000,H=520,team=[0,1],balls,elapsed,mode,rate=1,fx,ac,aud=true,clockNode
+const health=[100,98,105]
 const roles=['剑客','吸血鬼','时空使'],slots=[$('p1'),$('p2'),$('p3')]
 slots.forEach((s,i)=>s.innerHTML=roles.concat(i===2?['不上场']:[]).map((name,j)=>'<option value="'+j+'">'+name+'</option>').join(''))
 function fit(){let z=Math.min(($('stage').clientWidth-14)/W,($('stage').clientHeight-14)/H),a=C.canvas
@@ -58,15 +59,15 @@ function randomLaunch(){
 }
 function start(m=0){
 const positions=spawnPoints(team.length)
-elapsed=0;tickCount=0;beams=[];fx=[];shake=finish=0;swings=[];if(m===1)unlock();balls=team.map((v,i)=>({v,i,name:roles[v]+(team.filter(x=>x===v).length>1?' '+(i+1):''),...positions[i],hp:100,gates:[],n:0,t:0,trail:[],lock:new Map()}))
+elapsed=0;tickCount=0;beams=[];fx=[];shake=finish=0;swings=[];if(m===1)unlock();balls=team.map((v,i)=>({v,i,name:roles[v]+(team.filter(x=>x===v).length>1?' '+(i+1):''),...positions[i],hp:health[v],maxHp:health[v],gates:[],n:0,t:0,trail:[],lock:new Map()}))
 randomLaunch()
 $('hud').className=balls.length===3?'trio':''
-$('hud').innerHTML=balls.map((b,i)=>(i===1?'<time id=timer></time>':'')+'<div class="fighter '+(i===balls.length-1?'right':'')+'" style="--c:'+(colors[b.v])+'"><div class=line><span style="color:var(--c)">'+b.name+'</span><b><span id=h'+i+'></span><em> / 100</em></b></div><div class=bar><div id=b'+i+'></div></div><div class=stat id=s'+i+'></div></div>').join('')
+$('hud').innerHTML=balls.map((b,i)=>(i===1?'<time id=timer></time>':'')+'<div class="fighter '+(i===balls.length-1?'right':'')+'" style="--c:'+(colors[b.v])+'"><div class=line><span style="color:var(--c)">'+b.name+'</span><b><span id=h'+i+'></span><em> / '+b.maxHp+'</em></b></div><div class=bar><div id=b'+i+'></div></div><div class=stat id=s'+i+'></div></div>').join('')
 state(m);fit();update()}
 function aim(b,a,spread){let d=Math.atan2(a.y-b.y,a.x-b.x)+(Math.random()-.5)*spread;b.dx=320*Math.cos(d);b.dy=320*Math.sin(d)}
 function update(){let t=Math.floor(elapsed),pad=n=>String(n).padStart(2,'0')
 $('timer').innerHTML=pad(Math.floor(t/60))+':'+pad(t%60)+'<span>'+['准备就绪','对战中','已暂停','已结束'][mode]+'</span>'
-for(let b of balls){$('h'+b.i).textContent=b.hp;$('b'+b.i).style.width=b.hp+'%';$('s'+b.i).innerHTML=!b.hp?'已淘汰':b.v===2?'传送门 <b>'+b.gates.length+'</b> · '+(3-Math.floor(tickCount/120)%3)+'秒':b.v?(b.target?'吸血中 <b>'+Math.ceil(b.left*dt)+' 秒</b>':'吸血 <b>'+(3+b.n)+' 秒</b>'):weapons[tier(attack(b))]+' · 攻击 <b>'+(attack(b))+'</b>'}}
+for(let b of balls){$('h'+b.i).textContent=b.hp;$('b'+b.i).style.width=(100*b.hp/b.maxHp)+'%';$('s'+b.i).innerHTML=!b.hp?'已淘汰':b.v===2?'传送门 <b>'+b.gates.length+'</b> · '+(3-Math.floor(tickCount/120)%3)+'秒':b.v?(b.target?'吸血中 <b>'+Math.ceil(b.left*dt)+' 秒</b>':'吸血 <b>'+(3+b.n)+' 秒</b>'):weapons[tier(attack(b))]+' · 攻击 <b>'+(attack(b))+'</b>'}}
 const weapons=['小刀','菜刀','太刀','光剑']
 function tier(damage){return damage>=90?3:damage>=60?2:damage>=30?1:0}
 function attack(b){return 1+8*b.n}
@@ -162,7 +163,7 @@ function combatArt(delta){
 function burst(b,color,msg){for(let i=0;i<12;i++)fx.push({x:b.x,y:b.y,u:Math.random()*380-190,v:Math.random()*380-190,color,life:.28})
 if(msg)fx.push({x:b.x,y:Math.max(65,b.y-36),u:0,v:-65,color,life:.7,msg})}
 function hurt(b,n,heal,tint=gold){n=Math.min(n,b.hp);b.hp-=n;burst(b,heal?red:tint,'−'+n);if(heal)drain(heal)
-if(heal){let h=Math.min(n,100-heal.hp);heal.hp+=h;if(h)burst(heal,'#52efa4','+'+h)}}
+if(heal){let h=Math.min(n,heal.maxHp-heal.hp);heal.hp+=h;if(h)burst(heal,'#52efa4','+'+h)}}
 function free(a,b){let d=Math.atan2(b.y-a.y,b.x-a.x)+(Math.random()-.5)*1.2
 a.dx=-320*Math.cos(d);a.dy=-320*Math.sin(d);b.dx=-a.dx;b.dy=-a.dy
 a.lock.set(b,elapsed+.36);b.lock.set(a,elapsed+.36)}
