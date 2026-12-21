@@ -12,7 +12,7 @@ import {
   specialties,
 } from '../render/preview.js';
 
-export const seatLimit = 6;
+export const seatLimit = 8;
 export function bindPicker() {
   const seats = $('seats'),
     cards = $('cards'),
@@ -33,7 +33,6 @@ export function bindPicker() {
   function show(id, force = false) {
     if (!force && shown === id) return;
     shown = id;
-    for (const el of cards.children) el.setAttribute('aria-pressed', +el.dataset.id === id);
     const r = roster[id],
       [skill, style, trigger] = specialties[id];
     detail.style.setProperty('--t', colors[id]);
@@ -70,10 +69,12 @@ export function bindPicker() {
         if (status.textContent !== text) status.textContent = text;
       },
     );
-    $('assign').textContent = '将' + r.name + '放入 ' + (active + 1) + ' 号位';
   }
   function refresh() {
     const n = members().length;
+    for (const el of cards.children) el.setAttribute('aria-pressed', team.includes(+el.dataset.id));
+    $('active-seat').textContent =
+      '当前 ' + (active + 1) + ' 号位 · ' + (roster[team[active]]?.name ?? '空位');
     $('seat-count').textContent = n + ' / ' + seatLimit + ' 人';
     $('apply').disabled = n < 2;
     $('apply').textContent = n < 2 ? '至少选择两人' : '开始对战 · ' + n + ' 人';
@@ -85,6 +86,7 @@ export function bindPicker() {
       .join('');
   }
   seats.onclick = (e) => {
+    clearTimeout(pending);
     const button = e.target.closest('button');
     if (!button) return;
     if (button.dataset.remove != null) {
@@ -110,17 +112,21 @@ export function bindPicker() {
     const el = e.target.closest('[data-id]');
     if (!el || !el.contains(e.relatedTarget)) clearTimeout(pending);
   };
-  cards.onfocusin = cards.onclick = (e) => {
+  cards.onfocusin = (e) => {
     clearTimeout(pending);
     browse(e);
   };
 
-  $('assign').onclick = () => {
-    team[active] = shown;
+  cards.onclick = (e) => {
+    clearTimeout(pending);
+    const el = e.target.closest('[data-id]');
+    if (!el) return;
+    const id = +el.dataset.id;
+    team[active] = id;
     const next = team.findIndex((id) => id == null);
     if (next !== -1) active = next;
     refresh();
-    show(shown, true);
+    show(id);
   };
   function sync() {
     const w = +width.value,

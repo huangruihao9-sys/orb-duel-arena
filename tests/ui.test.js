@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // 用轻量替身检查入口、事件与绘制路径，不依赖浏览器或第三方包。
-test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和各角色绘制', async () => {
+test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和各角色绘制', async () => {
   const elements = new Map();
   const noop = () => {};
   const context = new Proxy(
@@ -53,7 +53,7 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   const click = (id, dataset) =>
     getElementById(id).onclick({ target: { closest: () => ({ dataset }) } });
   for (let i = 0; i < roster.length; i++) {
-    click('cards', { id: i });
+    getElementById('cards').onfocusin({ target: { closest: () => ({ dataset: { id: i } }) } });
     const html = getElementById('detail').innerHTML;
     assert.ok(
       html.includes(roster[i].name) &&
@@ -151,7 +151,14 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   assert.deepEqual(game.team, [0, 1]);
   click('seats', { seat: 2 });
   click('cards', { id: 6 });
-  getElementById('assign').onclick();
+  const cards = getElementById('cards');
+  const beforeHover = getElementById('seats').innerHTML;
+  const card = { dataset: { id: 7 }, contains: () => false };
+  cards.onpointerover({ target: { closest: () => card }, pointerType: 'mouse' });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.ok(getElementById('detail').innerHTML.includes(roster[7].name));
+  assert.equal(getElementById('seats').innerHTML, beforeHover);
+  assert.equal(getElementById('seat-count').textContent, '3 / 8 人');
   getElementById('portrait').onclick();
   getElementById('apply').onclick();
   assert.deepEqual(game.team, [0, 1, 6]);
@@ -160,12 +167,10 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
   getElementById('settings').onclick();
   getElementById('landscape').onclick();
   click('seats', { seat: 3 });
-  for (const id of [6, 10, 12]) {
-    click('cards', { id });
-    getElementById('assign').onclick();
-  }
+  for (const id of [6, 10, 12, 3, 9]) click('cards', { id });
+  assert.equal(getElementById('seat-count').textContent, '8 / 8 人');
   getElementById('apply').onclick();
-  assert.deepEqual(game.team, [0, 1, 6, 6, 10, 12]);
+  assert.deepEqual(game.team, [0, 1, 6, 6, 10, 12, 3, 9]);
   assert.ok(game.W > game.H);
   for (let i = 0; i < 2400 && game.mode === 1; i++) {
     step();

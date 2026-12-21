@@ -87,13 +87,13 @@
           </div>
         </aside>
         <div class="gallery">
-          <h3>角色图鉴 <span>停留或点按预览，按下方按钮上场</span></h3>
+          <h3>角色图鉴 <span>悬停预览，点击加入当前战斗位</span></h3>
           <div id="cards"></div>
           <div id="detail"></div>
         </div>
       </div>
       <div class="picker-foot">
-        <button id="assign"></button><button id="apply" class="primary">应用并开战</button>
+        <span id="active-seat" aria-live="polite"></span><button id="apply" class="primary">应用并开战</button>
       </div>
     </dialog>
     <dialog id="rules">
@@ -104,7 +104,7 @@
         点生命，穿透护盾。贴在一起只算一次，分开再撞才会重新扣血。剑客先出刀，碰撞结算后才触发吸血、盾击等技能。
       </p>
       <div id="role-list"></div>
-      <p>支持 2～6 球自由混战，最后存活者获胜。空格键可暂停或继续。</p>
+      <p>支持 2～8 球自由混战，最后存活者获胜。空格键可暂停或继续。</p>
       <button class="primary" data-close>知道了</button>
     </dialog>
     <script type="module" src="./src/main.js"></script>
