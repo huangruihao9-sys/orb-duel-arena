@@ -1,6 +1,21 @@
 import { cast, clock, ready, nearest, blast, dist, enemies, restore, hit } from './common.js';
 import { game } from '../../core/state.js';
 export const inks = ['#ff5056', '#53aaff', '#ffda58'];
+// 大场地按对角线略微放宽距离；优先选最近的异色药瓶。
+export function attract(k, type, t) {
+  const range = Math.min(300, Math.max(205, Math.hypot(game.W, game.H) * 0.18));
+  let best,
+    limit = range;
+  for (const a of k.units) {
+    if (a.type === type || a.end <= clock()) continue;
+    const d = dist(a, t);
+    if (d <= limit) {
+      best = a;
+      limit = d;
+    }
+  }
+  return best;
+}
 const cycle = 300,
   flight = 72;
 
@@ -15,6 +30,8 @@ function advanceBottle(p) {
   f.x += (t.x - f.x) / (remaining + 1);
   f.y += (t.y - f.y) / (remaining + 1);
   f.progress = 1 - remaining / flight;
+  f.reagent = attract(k, f.type, t);
+  f.target = t;
 }
 export function brew(p) {
   const k = p.kit;
@@ -23,12 +40,12 @@ export function brew(p) {
     const t = nearest(p);
     if (!t) return;
     const type = k.phase++ % 3;
-    const prev = k.units.find((a) => a.type !== type && dist(a, t) <= 160);
+    const prev = attract(k, type, t);
     const x = t.x,
       y = t.y;
     blast(p, t, 55, 4, inks[type]);
     if (!prev) {
-      k.units.push({ x, y, type, end: clock() + 1200 });
+      k.units.push({ x, y, type, end: clock() + 1500 });
       cast(p, '投药');
     } else {
       k.units.splice(k.units.indexOf(prev), 1);

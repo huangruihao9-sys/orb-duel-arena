@@ -6,6 +6,48 @@ import { applyImpact } from '../src/core/damage.js';
 import { step } from '../src/core/step.js';
 import { scenes, setupDemo } from '../src/render/scenarios.js';
 
+import { rage, bloodthirst } from '../src/skills/expansion/rage.js';
+import { attract } from '../src/skills/expansion/brew.js';
+
+test('狂击有命中动画，低于 35% 按实际扣血吸血，不屈期间也能吸血', () => {
+  withGame(createGame(), () => {
+    game.team = [21, 12];
+    resetMatch(1);
+    const [p, t] = game.balls;
+    p.maxHp = 100;
+    p.hp = 35;
+    rage(p, t);
+    assert.equal(p.hp, 35);
+    assert.equal(game.slashes.length, 1);
+    p.hp = 34;
+    t.shield = 30;
+    assert.ok(bloodthirst(p));
+    rage(p, t);
+    assert.equal(p.hp, 34);
+    t.shield = 0;
+    rage(p, t);
+    assert.equal(p.hp, 37);
+    assert.equal(game.slashes.at(-1).heal, 3);
+    applyImpact(p, 999, t);
+    assert.equal(p.hp, 1);
+    t.hp = 2;
+    rage(p, t);
+    assert.equal(p.hp, 2);
+    assert.equal(game.slashes.at(-1).heal, 1);
+  });
+});
+test('炼金术士优先吸附最近的有效异色药剂，扩大范围也能在演示中混合', () => {
+  const [p, t] = demo(22, '爆燃', 74);
+  const f = p.kit.bottle;
+  assert.equal(t.x - f.reagent.x, 190);
+  const extra = (type, d, end = 500) => ({ type, x: t.x - d, y: t.y, end });
+  const pick = extra(2, 174);
+  const k = { units: [extra(1, 15), extra(0, 100, 10), extra(0, 200), pick] };
+  assert.equal(attract(k, 1, t), pick);
+  run(34);
+  assert.equal(t.maxHp - t.hp, 14);
+  assert.equal(p.kit.units.length, 0);
+});
 function run(steps) {
   for (let i = 0; i < steps; i++) step();
 }

@@ -51,6 +51,17 @@ export function airborneBottles() {
     const f = p.kit.bottle;
     if (!p.hp || !f) continue;
     const u = f.progress;
+    if (f.reagent && u > 0.25) {
+      const a = f.reagent,
+        t = f.target;
+      const q = ((u - 0.25) / 0.75) ** 2;
+      const x = a.x + (t.x - a.x) * q,
+        y = a.y + (t.y - a.y) * q;
+      const tint = inks[a.type];
+      line(a, t, tint + '77', 3);
+      ring(x, y, 18 - 6 * q, tint, 2);
+      flask(x, y, tint);
+    }
     const space = f.side < 0 ? f.y : game.H - f.y;
     const lift = 4 * u * (1 - u) * Math.min(76, Math.max(0, space - 22));
     const y = f.y + f.side * lift;
@@ -146,7 +157,7 @@ function zone(p) {
     case 22:
       for (const a of k.units) {
         circle(a.x, a.y, 42, inks[a.type] + '33');
-        flask(a.x, a.y, inks[a.type]);
+        if (k.bottle?.reagent !== a || k.bottle.progress <= 0.25) flask(a.x, a.y, inks[a.type]);
       }
       break;
     case 23:

@@ -13,6 +13,7 @@ import { colors } from '../config/roster.js';
 import { resetMatch } from '../core/match.js';
 import { unlock } from '../effects/audio.js';
 
+import { bloodthirst } from '../skills/expansion/rage.js';
 function fit() {
   let z = Math.min(($('stage').clientWidth - 14) / game.W, ($('stage').clientHeight - 14) / game.H),
     a = C.canvas;
@@ -184,7 +185,7 @@ function extraStatus(b) {
     k.flow === 1 ? '退潮' : '涨潮',
     '牵线',
     '子球 ' + k.units.length,
-    '猛冲',
+    bloodthirst(b) ? '嗜血' : '猛冲',
     ['红药', '蓝药', '金药'][k.phase % 3],
     '墙 ' + k.units.length + '/4',
     '虚化',

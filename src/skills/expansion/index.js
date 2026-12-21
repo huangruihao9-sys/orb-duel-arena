@@ -14,6 +14,7 @@ import { ghost } from './ghost.js';
 import { fly, clock } from './common.js';
 const tick = [ember, hive, mirror, dice, plague, tide, puppet, split, charge, brew, builder, ghost];
 export function initExpansion() {
+  game.slashes = [];
   game.links = [];
   game.transfers = [];
   game.rings = [];
@@ -24,6 +25,7 @@ export function initExpansion() {
 }
 export function expansionStep() {
   if (!game.extras.length) return;
+  if (game.slashes.length) game.slashes = game.slashes.filter((s) => clock() - s.start < 60);
   for (const p of game.extras) if (p.hp) tick[p.v - 13]?.(p);
   if (game.links.length || game.transfers.length) threads();
   if (game.missiles.length || game.rings.length) fly();

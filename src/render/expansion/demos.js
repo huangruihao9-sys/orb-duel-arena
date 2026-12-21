@@ -19,7 +19,7 @@ export function expansionDemos(scene, at) {
       p.hp -= 20;
       p.kit.age = 192;
       p.kit.phase = type;
-      p.kit.units.push({ x: t.x - 90, y: t.y, type: previous, end: 700 });
+      p.kit.units.push({ x: t.x - 190, y: t.y, type: previous, end: 700 });
     });
   const swarm = prep(480, (p, t) => {
     t.dx = -40;
@@ -233,9 +233,14 @@ export function expansionDemos(scene, at) {
     [
       scene('猛冲', 3.5, '低生命时加速冲向对手并造成额外伤害。', dash),
       scene('狂击', 3.5, '生命越低，接触追加伤害越高。', (p, t) => {
-        p.hp = 16;
+        p.hp = 55;
         p.dx = 168;
         t.dx = -105;
+      }),
+      scene('嗜血', 3.25, '生命低于 35% 时，狂击吸取生命，单次最多回复 3 点。', (p, t) => {
+        p.hp = 27;
+        at(p, 88, 120);
+        at(t, 475, -74);
       }),
       scene(
         '不屈',
@@ -250,7 +255,7 @@ export function expansionDemos(scene, at) {
       ),
     ],
     [
-      scene('爆燃', 2.7, '红蓝药剂相遇时爆炸。', mix(1, 0)),
+      scene('爆燃', 2.7, '红药被蓝药吸附，汇合后爆炸。', mix(1, 0)),
       scene('冰封', 2.7, '蓝金药剂冻结附近敌人。', (p, t) => {
         mix(2, 1)(p, t);
         t.dx = -80;

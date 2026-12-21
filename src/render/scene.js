@@ -5,6 +5,7 @@ import { $, C } from '../ui/dom.js';
 import { lightningArt, sparkArt } from './lightning.js';
 import { charmArt, heart } from './charm.js';
 import { frostArt } from './frost.js';
+import { rageArt } from './expansion/rage.js';
 import { combatArt } from './combat.js';
 import { discArt } from './magnet.js';
 import { fallingRock, rockField } from './rock.js';
@@ -97,6 +98,7 @@ function draw(delta) {
   for (const b of game.balls) if (b.hp && b.v !== 1) drawBall(b);
   for (const b of game.balls) if (b.hp && b.v === 1) drawBall(b);
   airborneBottles();
+  rageArt();
   fallingRock();
   discArt();
   combatArt(delta);
