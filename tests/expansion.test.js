@@ -69,8 +69,26 @@ test('子球接替、融合与一次性濒死保护', () => {
   applyImpact(r, 1, enemy);
   assert.equal(r.hp, 0);
 });
+test('投药演示先飞行再命中一次，药瓶留在落点，目标移开后可见', () => {
+  const [p, t] = demo(22, '投药', 72);
+  const bottle = p.kit.bottle;
+  assert.equal(bottle.progress, 0.5);
+  assert.ok(bottle.x > p.x && bottle.x < t.x);
+  assert.equal(t.hp, t.maxHp);
+  assert.equal(p.kit.units.length, 0);
+  run(36);
+  assert.equal(p.kit.bottle, null);
+  const [drop] = p.kit.units;
+  assert.equal(drop.x, t.x);
+  assert.equal(drop.type, 0);
+  run(216);
+  assert.ok(Math.abs(t.x - drop.x) > 55);
+  assert.equal(t.hp, t.maxHp - 4);
+  assert.equal(p.kit.units.length, 1);
+  assert.equal(p.kit.bottle, null);
+});
 test('药剂冰封、碎墙、四墙合拢与穿越边界', () => {
-  const [, t] = demo(22, '冰封', 90);
+  const [, t] = demo(22, '冰封', 140);
   assert.ok(t.stasis > game.tickCount);
   const [p, b] = demo(23, '碎裂', 180);
   assert.equal(p.kit.units.length, 0);

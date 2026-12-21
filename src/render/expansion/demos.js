@@ -17,6 +17,7 @@ export function expansionDemos(scene, at) {
   const mix = (type, previous) =>
     prep(300, (p, t) => {
       p.hp -= 20;
+      p.kit.age = 192;
       p.kit.phase = type;
       p.kit.units.push({ x: t.x - 90, y: t.y, type: previous, end: 700 });
     });
@@ -249,13 +250,21 @@ export function expansionDemos(scene, at) {
       ),
     ],
     [
-      scene('爆燃', 3.5, '红蓝药剂相遇时爆炸。', mix(1, 0)),
-      scene('冰封', 3, '蓝金药剂冻结附近敌人。', (p, t) => {
+      scene('爆燃', 2.7, '红蓝药剂相遇时爆炸。', mix(1, 0)),
+      scene('冰封', 2.7, '蓝金药剂冻结附近敌人。', (p, t) => {
         mix(2, 1)(p, t);
         t.dx = -80;
       }),
-      scene('萃取', 3, '金红药剂组合，汲取目标生命。', mix(0, 2)),
-      scene('投药', 3, '投药命中并留下可供混合的药剂。', prep(300)),
+      scene('萃取', 2.7, '金红药剂组合，汲取目标生命。', mix(0, 2)),
+      scene(
+        '投药',
+        2.7,
+        '红药落地造成 4 点伤害，留在原处等待混合。',
+        prep(300, (p, t) => {
+          p.kit.age = 192;
+          at(t, 292, 82, 124);
+        }),
+      ),
     ],
     [
       scene(

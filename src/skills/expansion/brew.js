@@ -1,16 +1,31 @@
 import { cast, clock, ready, nearest, blast, dist, enemies, restore, hit } from './common.js';
 import { game } from '../../core/state.js';
 export const inks = ['#ff5056', '#53aaff', '#ffda58'];
+const cycle = 300,
+  flight = 72;
+
+// 在原结算时刻之前开始动画。逐步追踪落点，目标切换时药瓶不会瞬移。
+function advanceBottle(p) {
+  const k = p.kit,
+    remaining = cycle - k.age;
+  if (remaining > flight || p.held || p.frozen) return;
+  const t = nearest(p);
+  if (!t) return;
+  const f = (k.bottle ??= { x: p.x, y: p.y, type: k.phase % 3, side: p.y < 96 ? 1 : -1 });
+  f.x += (t.x - f.x) / (remaining + 1);
+  f.y += (t.y - f.y) / (remaining + 1);
+  f.progress = 1 - remaining / flight;
+}
 export function brew(p) {
   const k = p.kit;
-  if (ready(p, 300)) {
+  if (ready(p, cycle)) {
+    k.bottle = null;
     const t = nearest(p);
     if (!t) return;
     const type = k.phase++ % 3;
     const prev = k.units.find((a) => a.type !== type && dist(a, t) <= 160);
     const x = t.x,
       y = t.y;
-    k.ray = { t: { x, y }, c: inks[type], end: clock() + 24 };
     blast(p, t, 55, 4, inks[type]);
     if (!prev) {
       k.units.push({ x, y, type, end: clock() + 1200 });
@@ -27,6 +42,6 @@ export function brew(p) {
         game.rings.push({ x, y, r: 133, end: clock() + 48, tint: inks[2] });
       } else blast(p, t, 145, 10, inks[0]);
     }
-  }
+  } else advanceBottle(p);
   k.units = k.units.filter((a) => a.end > clock());
 }

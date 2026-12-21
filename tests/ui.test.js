@@ -75,6 +75,7 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
   for (let id = 0; id < roster.length; id++) {
     const match = beginPreview(id, canvas);
     let triggered = false,
+      landed = false,
       transferred = false,
       exploded = false,
       broken = false,
@@ -83,6 +84,8 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
     for (let frame = 0; frame < 190; frame++) {
       renderPreview((frame * 1000) / 60);
       const [actor, target] = match.balls;
+      // 短演示可能在最后一帧前已经切换到下一段。
+      landed ||= target.hp < target.maxHp;
       if (id === 6) {
         transferred ||= Boolean(match.balls[2].spark);
         exploded ||= Boolean(match.balls[2].pop);
@@ -115,7 +118,7 @@ test('网页初始化、角色图鉴、横竖切换、八球选择、暂停和�
     if (id === 10) assert.ok(cracked, '未触发地裂');
     if (id === 12) assert.ok(restored, '未触发时印回血');
     assert.ok(triggered, roster[id].name + ' 技能未触发');
-    assert.ok(match.balls[1].hp < match.balls[1].maxHp, roster[id].name + ' 未命中');
+    assert.ok(landed, roster[id].name + ' 未命中');
     endPreview();
     assert.deepEqual(game, original);
     assert.equal(C, context);

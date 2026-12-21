@@ -45,6 +45,26 @@ function wave(k) {
     C.stroke();
   }
 }
+// 飞行中的药瓶画在角色之上，落地的药剂留在场地层。
+export function airborneBottles() {
+  for (const p of game.extras) {
+    const f = p.kit.bottle;
+    if (!p.hp || !f) continue;
+    const u = f.progress;
+    const space = f.side < 0 ? f.y : game.H - f.y;
+    const lift = 4 * u * (1 - u) * Math.min(76, Math.max(0, space - 22));
+    const y = f.y + f.side * lift;
+    C.save();
+    circle(f.x, f.y, 6, '#0008');
+    C.translate(f.x, y);
+    C.rotate(u * Math.PI * 2);
+    C.scale(1.18, 1.18);
+    C.shadowBlur = 10;
+    C.shadowColor = inks[f.type];
+    flask(0, 0, inks[f.type]);
+    C.restore();
+  }
+}
 function zone(p) {
   const k = p.kit,
     c = colors[p.v],

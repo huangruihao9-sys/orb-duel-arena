@@ -15,7 +15,7 @@ import { gardenArt } from './garden.js';
 import { gateArt } from './portal.js';
 import { wellArt } from './gravity.js';
 
-import { fields } from './expansion/fields.js';
+import { fields, airborneBottles } from './expansion/fields.js';
 function fieldMarks() {
   for (const p of game.balls)
     if (p.hp) {
@@ -96,6 +96,7 @@ function draw(delta) {
     }
   for (const b of game.balls) if (b.hp && b.v !== 1) drawBall(b);
   for (const b of game.balls) if (b.hp && b.v === 1) drawBall(b);
+  airborneBottles();
   fallingRock();
   discArt();
   combatArt(delta);
