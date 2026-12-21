@@ -43,7 +43,7 @@ function touch(a, b) {
       x.frozen = 1;
       x.fractured = true;
     }
-  // Carry a live spark to a third fighter, keeping the original deadline.
+  // Carry a live spark to another fighter, keeping the original deadline.
   const src = a.spark && !b.spark ? a : b.spark && !a.spark ? b : null;
   if (src) {
     const dst = src === a ? b : a;

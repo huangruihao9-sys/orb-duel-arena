@@ -34,7 +34,13 @@ function state(m) {
 function start(m = 0) {
   if (m === 1) unlock();
   resetMatch(m);
-  $('hud').className = game.balls.length === 3 ? 'trio' : '';
+  document.querySelector('main').className = game.H > game.W ? 'vertical' : '';
+  $('hud').className =
+    game.balls.length > 3
+      ? 'squad size-' + game.balls.length
+      : game.balls.length === 3
+        ? 'trio'
+        : '';
   $('hud').innerHTML = game.balls
     .map(
       (b, i) =>

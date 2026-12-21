@@ -1,0 +1,158 @@
+import { $ } from './dom.js';
+import { game } from '../core/state.js';
+import { start } from './hud.js';
+import { colors, roster } from '../config/roster.js';
+import { portrait } from '../render/portraits.js';
+import { preview, specialties } from '../render/preview.js';
+
+export const seatLimit = 6;
+export function bindPicker() {
+  const seats = $('seats'),
+    cards = $('cards'),
+    detail = $('detail'),
+    dialog = $('options');
+  const width = $('wide'),
+    height = $('tall');
+  let team = [],
+    active = 0,
+    shown = -1;
+  const members = () => team.filter((id) => id != null);
+  cards.innerHTML = roster
+    .map(
+      (r, id) =>
+        `<button data-id="${id}" style="--t:${colors[id]}" aria-label="${r.name}">${portrait(id, 'card' + id)}<span>${r.name}</span></button>`,
+    )
+    .join('');
+  function show(id, force = false) {
+    if (!force && shown === id) return;
+    shown = id;
+    for (const el of cards.children) el.setAttribute('aria-pressed', +el.dataset.id === id);
+    const r = roster[id],
+      [skill, style, trigger] = specialties[id];
+    detail.style.setProperty('--t', colors[id]);
+    detail.innerHTML = `<div class="bio"><div class="hero">${portrait(id, 'hero')}</div>
+ <div class="info"><div class="identity"><h2>${r.name}</h2><b>♥ ${r.hp}</b><span>${style}</span></div>
+ <h4>${skill} · ${trigger}</h4><p>${r.description}</p></div></div>
+ <div class="showcase"><span>技能演示</span>${preview(id)}</div>`;
+    $('assign').textContent = '将' + r.name + '放入 ' + (active + 1) + ' 号位';
+  }
+  function refresh() {
+    const n = members().length;
+    $('seat-count').textContent = n + ' / ' + seatLimit + ' 人';
+    $('apply').disabled = n < 2;
+    $('apply').textContent = n < 2 ? '至少选择两人' : '开始对战 · ' + n + ' 人';
+    seats.innerHTML = team
+      .map(
+        (id, i) =>
+          `<div class="seat" data-active="${i === active}"><button data-seat="${i}" aria-pressed="${i === active}"><i>0${i + 1}</i>${id == null ? '<span class="vacant">＋</span> 空位' : portrait(id, 'seat' + i) + roster[id].name}</button>${id != null ? '<button data-remove="' + i + '" aria-label="移除第' + (i + 1) + '位">×</button>' : ''}</div>`,
+      )
+      .join('');
+  }
+  seats.onclick = (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.remove != null) {
+      active = +button.dataset.remove;
+      team[active] = null;
+    } else active = +button.dataset.seat;
+    refresh();
+    show(team[active] ?? shown, true);
+  };
+  function browse(e) {
+    const el = e.target.closest('[data-id]');
+    if (el) show(+el.dataset.id);
+  }
+  // 掠过别的卡片时保留选择，停留后再切换演示。
+  let pending;
+  cards.onpointerover = (e) => {
+    const el = e.target.closest('[data-id]');
+    if (!el || el.contains(e.relatedTarget) || e.pointerType === 'touch') return;
+    clearTimeout(pending);
+    pending = setTimeout(() => show(+el.dataset.id), 220);
+  };
+  cards.onpointerout = (e) => {
+    const el = e.target.closest('[data-id]');
+    if (!el || !el.contains(e.relatedTarget)) clearTimeout(pending);
+  };
+  cards.onfocusin = cards.onclick = (e) => {
+    clearTimeout(pending);
+    browse(e);
+  };
+
+  $('assign').onclick = () => {
+    team[active] = shown;
+    const next = team.findIndex((id) => id == null);
+    if (next !== -1) active = next;
+    refresh();
+    show(shown, true);
+  };
+  function sync() {
+    const w = +width.value,
+      h = +height.value;
+    $('ow').value = w;
+    $('oh').value = h;
+    $('ratio').textContent = w + ' × ' + h;
+    $('portrait').setAttribute('aria-pressed', w < h);
+    $('landscape').setAttribute('aria-pressed', w > h);
+    $('square').setAttribute('aria-pressed', w === h);
+    for (const el of document.querySelectorAll('[data-ratio]'))
+      el.textContent =
+        h > w
+          ? el.dataset.ratio === '2'
+            ? '1 : 2'
+            : '2 : 3'
+          : el.dataset.ratio === '2'
+            ? '2 : 1'
+            : '3 : 2';
+  }
+  function size(w, h) {
+    width.value = w;
+    height.value = h;
+    sync();
+  }
+  function orient(vertical) {
+    const short = Math.min(+width.value, +height.value);
+    let long = Math.max(+width.value, +height.value);
+    let side = short;
+    if (long === short) {
+      long = Math.min(1500, Math.round((short * 1.8) / 10) * 10);
+      side = Math.min(short, Math.round(long / 1.8 / 10) * 10);
+    }
+    size(vertical ? side : long, vertical ? long : side);
+  }
+  $('landscape').onclick = () => orient(false);
+  $('portrait').onclick = () => orient(true);
+  $('square').onclick = () => {
+    const d = Math.min(+width.value, +height.value);
+    size(d, d);
+  };
+  for (const el of document.querySelectorAll('[data-ratio]'))
+    el.onclick = () => {
+      const ratio = +el.dataset.ratio,
+        side = Math.min(+height.value, +width.value, 1500 / ratio);
+      if (+height.value > +width.value) size(side, side * ratio);
+      else size(side * ratio, side);
+    };
+  width.oninput = height.oninput = sync;
+  $('settings').onclick = () => {
+    team = Array.from({ length: seatLimit }, (_, i) => game.team[i] ?? null);
+    active = 0;
+    size(game.W, game.H);
+    refresh();
+    dialog.showModal();
+    show(team[0], true);
+  };
+  dialog.onclose = () => {
+    clearTimeout(pending);
+    detail.innerHTML = '';
+    shown = -1;
+  };
+  $('apply').onclick = () => {
+    if (members().length < 2) return;
+    game.W = +width.value;
+    game.H = +height.value;
+    game.team = members();
+    dialog.close();
+    start(1);
+  };
+}

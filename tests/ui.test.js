@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // 用轻量替身检查入口、事件与绘制路径，不依赖浏览器或第三方包。
-test('网页初始化、三球选择、暂停和各角色绘制', async () => {
+test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和各角色绘制', async () => {
   const elements = new Map();
   const noop = () => {};
   const context = new Proxy(
@@ -12,7 +12,8 @@ test('网页初始化、三球选择、暂停和各角色绘制', async () => {
   function getElementById(id) {
     if (!elements.has(id))
       elements.set(id, {
-        style: {},
+        style: { setProperty: noop },
+        setAttribute: noop,
         clientWidth: 1000,
         clientHeight: 520,
         children: [],
@@ -24,7 +25,11 @@ test('网页初始化、三球选择、暂停和各角色绘制', async () => {
   }
   context.canvas = getElementById('arena');
   Object.assign(globalThis, {
-    document: { getElementById, querySelectorAll: () => [], querySelector: () => null },
+    document: {
+      getElementById,
+      querySelectorAll: () => [],
+      querySelector: (q) => (q === 'main' ? getElementById('main') : null),
+    },
     devicePixelRatio: 1,
     ResizeObserver: class {
       observe() {}
@@ -39,10 +44,44 @@ test('网页初始化、三球选择、暂停和各角色绘制', async () => {
   const { roster } = await import('../src/config/roster.js');
   for (const role of roster) assert.ok(getElementById('role-list').innerHTML.includes(role.name));
   getElementById('settings').onclick();
-  getElementById('p3').value = '6';
+  const click = (id, dataset) =>
+    getElementById(id).onclick({ target: { closest: () => ({ dataset }) } });
+  for (let i = 0; i < roster.length; i++) {
+    click('cards', { id: i });
+    const html = getElementById('detail').innerHTML;
+    assert.ok(
+      html.includes(roster[i].name) &&
+        html.includes('animateTransform') &&
+        !html.includes('undefined'),
+    );
+  }
+  assert.deepEqual(game.team, [0, 1]);
+  click('seats', { seat: 2 });
+  click('cards', { id: 6 });
+  getElementById('assign').onclick();
+  getElementById('portrait').onclick();
   getElementById('apply').onclick();
   assert.deepEqual(game.team, [0, 1, 6]);
   assert.equal(game.mode, 1);
+  assert.ok(game.H > game.W);
+  getElementById('settings').onclick();
+  getElementById('landscape').onclick();
+  click('seats', { seat: 3 });
+  for (const id of [6, 10, 12]) {
+    click('cards', { id });
+    getElementById('assign').onclick();
+  }
+  getElementById('apply').onclick();
+  assert.deepEqual(game.team, [0, 1, 6, 6, 10, 12]);
+  assert.ok(game.W > game.H);
+  for (let i = 0; i < 2400 && game.mode === 1; i++) {
+    step();
+    if (i % 24 === 0) {
+      draw(0.1);
+      update();
+    }
+  }
+  start(1);
   getElementById('play').onclick();
   assert.equal(game.mode, 2);
   for (let i = 0; i < roster.length; i++) {

@@ -102,3 +102,38 @@ test('固定种子跑完全部单挑与轮换三球混战', () => {
     Math.random = random;
   }
 });
+
+test('横竖场地和最小正方形下，4 到 6 球可正常开局并结束', () => {
+  const random = Math.random;
+  let seed = 377;
+  Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  try {
+    for (const [w, h] of [
+      [1000, 520],
+      [520, 1000],
+      [350, 350],
+    ])
+      for (let n = 4; n <= 6; n++)
+        for (let j = 0; j < 13; j++) {
+          game.W = w;
+          game.H = h;
+          game.team = Array.from({ length: n }, (_, i) => (i * 3 + j) % 13);
+          resetMatch(1);
+          for (const a of game.balls)
+            for (const b of game.balls)
+              if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 2 * R);
+          while (game.mode === 1 && game.tickCount < 36000) {
+            step();
+            if (game.fx.length > 200) game.fx = [];
+          }
+          assert.equal(game.mode, 3, '未结束 ' + game.team);
+          assert.ok(game.balls.filter((b) => b.hp > 0).length <= 1);
+          for (const b of game.balls)
+            assert.ok(Number.isFinite(b.x + b.y + b.hp) && b.hp >= 0 && b.hp <= b.maxHp);
+        }
+  } finally {
+    Math.random = random;
+    game.W = 1000;
+    game.H = 520;
+  }
+});

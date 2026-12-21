@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>小球对决 · ORB DUEL</title>
     <link rel="stylesheet" href="./styles/game.css" />
+    <link rel="stylesheet" href="./styles/picker.css" />
   </head>
   <body>
     <main>
@@ -36,7 +37,7 @@
               <circle cx="10" cy="7" r="2.5" />
               <circle cx="14" cy="17" r="2.5" />
             </svg>
-            对战设置
+            选角与设置
           </button>
         </div>
       </header>
@@ -58,41 +59,42 @@
         </div>
       </footer>
     </main>
-    <dialog id="options">
-      <div class="line">
-        <h2>对战设置</h2>
-        <button class="icon" data-close>×</button>
+    <dialog id="options" aria-labelledby="menuHeading">
+      <div class="picker-head">
+        <h2 id="menuHeading">选择角色</h2>
+        <span id="seat-count"></span><button data-close class="icon" aria-label="关闭">×</button>
       </div>
-      <label>出战角色</label>
-      <div class="row">
-        <select id="p1" aria-label="一号"></select>
-        <select id="p2" aria-label="二号"></select>
-        <select id="p3" aria-label="三号"></select>
+      <div class="picker-body">
+        <aside>
+          <h3>出战阵容 <span>可重复选择</span></h3>
+          <div id="seats"></div>
+          <div class="arena-controls">
+            <h3>场地 <span id="ratio"></span></h3>
+            <div class="switch">
+              <button id="landscape">横屏</button><button id="portrait">竖屏</button
+              ><button id="square">正方形</button>
+            </div>
+            <div class="switch">
+              <button data-ratio="1.5">3 : 2</button><button data-ratio="2">2 : 1</button>
+            </div>
+            <label for="wide">宽度 <output id="ow"></output></label
+            ><input id="wide" type="range" min="350" max="1500" step="10" />
+            <label for="tall">高度 <output id="oh"></output></label
+            ><input id="tall" type="range" min="350" max="1500" step="10" />
+            <label class="motion"
+              ><input type="checkbox" checked id="motion" /> 命中震屏与设备振动</label
+            >
+          </div>
+        </aside>
+        <div class="gallery">
+          <h3>角色图鉴 <span>停留或点按预览，按下方按钮上场</span></h3>
+          <div id="cards"></div>
+          <div id="detail"></div>
+        </div>
       </div>
-      <label>
-        场地比例
-        <output id="ratio"></output>
-      </label>
-      <div class="row">
-        <button data-ratio="1">正方形</button>
-        <button data-ratio="1.5">3 : 2</button>
-        <button data-ratio="2">2 : 1</button>
+      <div class="picker-foot">
+        <button id="assign"></button><button id="apply" class="primary">应用并开战</button>
       </div>
-      <label>
-        宽度
-        <output id="ow"></output>
-      </label>
-      <input id="wide" type="range" min="350" max="1500" step="10" />
-      <label>
-        高度
-        <output id="oh"></output>
-      </label>
-      <input id="tall" type="range" min="350" max="1000" step="10" />
-      <label class="row">
-        <input type="checkbox" checked style="width: 19px; height: 19px" id="motion" />
-        命中震屏与设备振动
-      </label>
-      <button class="primary" id="apply">应用并开战</button>
     </dialog>
     <dialog id="rules">
       <h2>角色说明</h2>
@@ -102,7 +104,7 @@
         点生命，穿透护盾。贴在一起只算一次，分开再撞才会重新扣血。剑客先出刀，碰撞结算后才触发吸血、盾击等技能。
       </p>
       <div id="role-list"></div>
-      <p>三球自由混战，最后存活者获胜。空格键可暂停或继续。</p>
+      <p>支持 2～6 球自由混战，最后存活者获胜。空格键可暂停或继续。</p>
       <button class="primary" data-close>知道了</button>
     </dialog>
     <script type="module" src="./src/main.js"></script>

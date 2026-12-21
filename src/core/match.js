@@ -3,7 +3,7 @@ import { R, game, pi } from './state.js';
 
 function spawnPoints(count) {
   const pad = R + 12,
-    gap = Math.max(4 * R, Math.min(game.W, game.H) * 0.38),
+    gap = Math.max(4 * R, Math.min(game.W, game.H) * (count > 3 ? 0.27 : 0.38)),
     pts = [];
   for (let i = 0; i < 120 && pts.length < count; i++) {
     const x = pad + Math.random() * (game.W - 2 * pad),

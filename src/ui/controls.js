@@ -1,20 +1,13 @@
+import { bindPicker } from './picker.js';
 import { game } from '../core/state.js';
-import { $, C, slots } from './dom.js';
+import { $, C } from './dom.js';
 import { fit, start, state } from './hud.js';
-import { colors, roles, roster } from '../config/roster.js';
+import { colors, roster } from '../config/roster.js';
 import { note, toggleSound, unlock } from '../effects/audio.js';
 
 function bindControls() {
-  slots.forEach(
-    (s, i) =>
-      (s.innerHTML = roles
-        .concat(i === 2 ? ['不上场'] : [])
-        .map((name, j) => '<option value="' + j + '">' + name + '</option>')
-        .join('')),
-  );
+  bindPicker();
   new ResizeObserver(fit).observe($('stage'));
-  for (const el of document.querySelectorAll('[data-ratio]'))
-    el.onclick = () => shape(Number(el.dataset.ratio));
   for (const el of document.querySelectorAll('[data-close]'))
     el.onclick = () => el.closest('dialog').close();
   $('role-list').innerHTML = roster
@@ -54,34 +47,6 @@ function bindControls() {
     document.fullscreenElement
       ? document.exitFullscreen()
       : document.documentElement.requestFullscreen();
-  function sync() {
-    let w = +$('wide').value,
-      h = +$('tall').value;
-    $('ow').value = w;
-    $('oh').value = h;
-    $('ratio').value = w === h ? '正方形' : (w / h).toFixed(2) + ' : 1';
-  }
-  function shape(r) {
-    let h = Math.min(+$('tall').value, 1500 / r);
-    $('wide').value = r * h;
-    $('tall').value = h;
-    sync();
-  }
-  $('wide').oninput = $('tall').oninput = sync;
-  $('settings').onclick = () => {
-    slots.forEach((s, i) => (s.value = game.team[i] ?? roles.length));
-    $('wide').value = game.W;
-    $('tall').value = game.H;
-    sync();
-    $('options').showModal();
-  };
-  $('apply').onclick = () => {
-    game.W = +$('wide').value;
-    game.H = +$('tall').value;
-    game.team = slots.map((s) => +s.value).filter((x) => x !== roles.length);
-    $('options').close();
-    start(1);
-  };
   $('help').onclick = () => $('rules').showModal();
   document.onkeydown = (e) => {
     if (e.code === 'Space' && !document.querySelector('dialog[open]')) {
