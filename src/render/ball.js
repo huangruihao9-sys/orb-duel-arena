@@ -1,7 +1,7 @@
 import { C } from '../ui/dom.js';
 import { circle, label, poly } from './shapes.js';
 import { colors, gold } from '../config/roster.js';
-import { attack, tier } from '../skills/sword.js';
+import { tier } from '../skills/sword.js';
 import { orbArt } from './portal.js';
 import { shieldArt } from './shield.js';
 import { sproutArt } from './garden.js';
@@ -96,11 +96,16 @@ function drawBall(b) {
     if (swing) {
       b = { ...b, n: swing.n };
       let p = swing.t / 0.25;
-      C.rotate(p < 0.73 ? -1.27 + 3.63 * p : 1.38 - 7.37 * (p - 0.73));
+      if (swing.level === 1) {
+        // 正角沿屏幕顺时针挥动，局部 +Y 是迎击面。收刀缩回，不反扫。
+        C.rotate(-1.27 + 2.65 * Math.min(1, p / 0.9));
+        const retract = Math.min(1, (1 - p) / 0.17);
+        C.scale(retract, retract);
+      } else C.rotate(p < 0.73 ? -1.27 + 3.63 * p : 1.38 - 7.37 * (p - 0.73));
     } else C.rotate(-0.61);
     C.translate(20, 0);
     C.scale(1 + Math.min(16, b.n) * 0.046, 1 + Math.min(16, b.n) * 0.028);
-    let level = tier(attack(b));
+    let level = tier(b.n);
     if (level === 3) {
       C.fillStyle = '#58718e';
       C.fillRect(0, -4, 24, 8);
@@ -130,9 +135,10 @@ function drawBall(b) {
         poly('#fff', 23, -5, 85, -7, 111, -14, 99, -5, 81, 1, 23, 5);
         poly('#92abc4', 23, -5, 85, -7, 106, -12, 80, -3, 23, 1);
       } else if (level === 1) {
-        poly('#eee', 23, -19, 65, -19, 65, 7, 23, 7);
-        poly('#a1b6cb', 23, -19, 65, -19, 65, 1, 23, 1);
-        circle(59, -13, 3, 'black');
+        poly('#8293a8', 23, -6, 67, -6, 67, 15, 61, 21, 23, 19);
+        poly('#c0d1e1', 23, -3, 65, -3, 65, 12, 60, 16, 23, 14);
+        poly('#fff', 23, 13, 61, 15, 67, 11, 67, 16, 61, 21, 23, 19);
+        circle(60, 1, 2.8, '#202733');
       } else {
         poly('#fff', 23, -7, 64, -7, 52, 4, 43, 7, 23, 7);
         poly('#9fbbd0', 23, -7, 64, -7, 45, 1, 23, 1);

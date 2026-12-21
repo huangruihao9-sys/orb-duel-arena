@@ -5,7 +5,7 @@ import { applyImpact } from '../core/damage.js';
 import { cyan } from '../config/roster.js';
 
 const windCost = 5,
-  windHit = 10,
+  windHit = 9,
   slamHit = 9;
 
 function wind() {
@@ -47,7 +47,13 @@ function wind() {
         d = Math.hypot(x, y);
       if (d > g.r + R || d < g.r - R - 16) continue;
       g.hit.add(b);
-      applyImpact(b, windHit + Math.floor(b.shield * 0.8), g.owner);
+      // 同一圈风的后续命中仍能击退，但伤害衰减。
+      const secondary = g.hit.size > 1;
+      applyImpact(
+        b,
+        secondary ? 3 + Math.floor(b.shield * 0.25) : windHit + Math.floor(b.shield * 0.8),
+        g.owner,
+      );
       impact(2);
       if (!g.owner.hp) break;
       if (b.hp && !b.frozen && !b.held && !b.target) {
@@ -55,6 +61,7 @@ function wind() {
         b.dx = 320 * Math.cos(a);
         b.dy = 320 * Math.sin(a);
         b.push = g.owner;
+        b.slamDamage = secondary ? 2 : slamHit;
         b.until = game.tickCount + 60;
       }
     }
@@ -66,7 +73,7 @@ function slam(b) {
   const p = b.push;
   b.push = null;
   if (!p.hp) return;
-  applyImpact(b, slamHit, p);
+  applyImpact(b, b.slamDamage, p);
   b.slamTime = game.elapsed;
   b.slamX = b.x;
   b.slamY = b.y;

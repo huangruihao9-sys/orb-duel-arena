@@ -3,8 +3,14 @@ import { game } from '../core/state.js';
 import { start } from './hud.js';
 import { colors, roster } from '../config/roster.js';
 import { portrait } from '../render/portraits.js';
-import { weapons } from '../skills/sword.js';
-import { replayPreview, beginPreview, endPreview, specialties } from '../render/preview.js';
+import { scenes } from '../render/scenarios.js';
+import {
+  selectStage,
+  replayPreview,
+  beginPreview,
+  endPreview,
+  specialties,
+} from '../render/preview.js';
 
 export const seatLimit = 6;
 export function bindPicker() {
@@ -34,16 +40,36 @@ export function bindPicker() {
     detail.innerHTML = `<div class="bio"><div class="hero">${portrait(id)}</div>
  <div class="info"><div class="identity"><h2>${r.name}</h2><b>♥ ${r.hp}</b><span>${style}</span></div>
  <h4>${skill} · ${trigger}</h4><p>${r.description}</p></div></div>
- <div class="showcase"><div class="preview-tools"><strong>技能演示</strong>
- ${id === 0 ? weapons.map((w, i) => '<button data-tier="' + i + '">' + w + '</button>').join('') : ''}
- <button id="replay">↻ 重播</button></div><canvas id="skill-demo" width="1200" height="440" role="img" aria-label="${skill}技能演示"></canvas></div>`;
+ <div class="showcase"><div class="preview-tools"><strong id="demo-state">技能演示</strong>
+ ${scenes[id].map(({ name }, i) => '<button data-tier="' + i + '">' + name + '</button>').join('')}
+ <button id="auto-stage">轮播</button>
+  <button id="replay">↻ 重播</button></div><div id="demo-tip"></div><canvas id="skill-demo" width="1200" height="440" role="img" aria-label="${skill}技能演示"></canvas></div>`;
     const tiers = document.querySelectorAll('[data-tier]');
-    for (const button of tiers) button.onclick = () => replayPreview(+button.dataset.tier);
+    for (const button of tiers) button.onclick = () => selectStage(+button.dataset.tier);
+    $('auto-stage').onclick = () => selectStage(null);
     $('replay').onclick = () => replayPreview();
-    beginPreview(id, $('skill-demo'), (stage) => {
-      for (const button of tiers)
-        button.setAttribute('aria-pressed', +button.dataset.tier === stage);
-    });
+    const status = $('demo-state');
+    beginPreview(
+      id,
+      $('skill-demo'),
+      (stage, auto) => {
+        $('auto-stage').setAttribute('aria-pressed', auto);
+        $('demo-tip').textContent = scenes[id][stage].tip;
+        for (const button of tiers)
+          button.setAttribute('aria-pressed', +button.dataset.tier === stage);
+      },
+      (actor) => {
+        const text =
+          id === 1
+            ? '血库 ' + (actor.reserve || 0) + '/6'
+            : id === 3
+              ? '盾 ' + actor.shield
+              : id === 0
+                ? actor.n + ' 层'
+                : '技能演示';
+        if (status.textContent !== text) status.textContent = text;
+      },
+    );
     $('assign').textContent = '将' + r.name + '放入 ' + (active + 1) + ' 号位';
   }
   function refresh() {

@@ -5,15 +5,16 @@ import { game } from '../core/state.js';
 import { note } from '../effects/audio.js';
 
 const weapons = ['小刀', '菜刀', '太刀', '光剑'];
-function tier(damage) {
-  return damage >= 90 ? 3 : damage >= 60 ? 2 : damage >= 30 ? 1 : 0;
+export const thresholds = [0, 5, 10, 15];
+function tier(stacks) {
+  return thresholds.findLastIndex((n) => stacks >= n);
 }
 function attack(b) {
   return 1 + 4 * b.n + Math.floor(b.n / 4);
 }
 function strike(a, b) {
   let dmg = attack(a),
-    level = tier(dmg);
+    level = tier(a.n);
   a.swing = { x: a.x, y: a.y, angle: Math.atan2(b.y - a.y, b.x - a.x), n: a.n, level, t: 0 };
   game.swings.push(a.swing);
   note(5200, 340, 0.21, 0.32, 'noise');

@@ -9,6 +9,23 @@ import { timeCycle, timeMagic } from '../src/skills/time.js';
 import { discharge, stormTime } from '../src/skills/lightning.js';
 import { roster, colors } from '../src/config/roster.js';
 
+import { wind, slam } from '../src/skills/wind.js';
+
+test('同一阵风首个目标承受完整伤害，后续目标仍会被吹飞但伤害降低', () => {
+  const [p, a, b] = setup(9, 2, 4);
+  p.x = 400;
+  a.x = 310;
+  b.x = 540;
+  p.cool = 959;
+  for (let i = 0; i < 20; i++) wind();
+  assert.equal(a.hp, a.maxHp - 9);
+  assert.equal(b.hp, b.maxHp - 3);
+  slam(a);
+  slam(b);
+  assert.equal(a.hp, a.maxHp - 18);
+  assert.equal(b.hp, b.maxHp - 5);
+});
+
 function setup(...team) {
   game.team = team;
   resetMatch(1);
@@ -32,9 +49,9 @@ test('持续贴身只扣一次基础伤害，分开后可以再次触发', () =>
 
 test('剑客先手，出刀后重置攻击', () => {
   const [a, b] = setup(0, 1);
-  for (const n of [7, 14, 21]) {
-    a.n = n;
-    assert.equal(tier(attack(a)), n / 7);
+  for (const n of [5, 10, 15]) {
+    assert.equal(tier(n - 1), n / 5 - 1);
+    assert.equal(tier(n), n / 5);
   }
   a.n = 4;
   assert.equal(attack(a), 18);

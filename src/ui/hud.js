@@ -164,7 +164,7 @@ function statusText(b) {
     return b.target
       ? '吸血中 <b>' + Math.ceil(b.left * dt) + ' 秒</b>'
       : '吸血 <b>' + (3 + b.n) + ' 秒</b>' + (b.reserve ? ' · 血库 ' + b.reserve : '');
-  return weapons[tier(attack(b))] + ' · 攻击 <b>' + attack(b) + '</b>';
+  return weapons[tier(b.n)] + ' ' + b.n + '层' + ' · 攻击 <b>' + attack(b) + '</b>';
 }
 function hudKey() {
   return [

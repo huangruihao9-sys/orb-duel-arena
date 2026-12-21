@@ -63,7 +63,7 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
     );
   }
 
-  const { beginPreview, replayPreview, endPreview, renderPreview } =
+  const { beginPreview, replayPreview, selectStage, endPreview, renderPreview } =
     await import('../src/render/preview.js');
   const { C } = await import('../src/ui/dom.js');
   const original = structuredClone(game);
@@ -117,6 +117,24 @@ test('网页初始化、角色图鉴、横竖切换、六球选择、暂停和�
     endPreview();
     assert.deepEqual(game, original);
     assert.equal(C, context);
+  }
+  const { scenes } = await import('../src/render/scenarios.js');
+  for (const [id, list] of scenes.entries()) {
+    const seen = [];
+    const match = beginPreview(id, canvas, (n, auto) => seen.push([n, auto]));
+    for (const [index, scene] of list.entries()) {
+      selectStage(index);
+      for (let frame = 0; frame < scene.seconds * 30 + 5; frame++)
+        renderPreview((frame * 1000) / 30);
+      assert.deepEqual(seen.at(-1), [index, false]);
+      assert.ok(match.balls.every((b) => Number.isFinite(b.x + b.y + b.hp)));
+    }
+    selectStage(null);
+    for (let frame = 0; frame < list.at(-1).seconds * 30 + 5; frame++)
+      renderPreview((frame * 1000) / 30);
+    assert.deepEqual(seen.at(-1), [0, true]);
+    endPreview();
+    assert.deepEqual(game, original);
   }
   const stages = [];
   const sword = beginPreview(0, canvas, (n) => stages.push(n));

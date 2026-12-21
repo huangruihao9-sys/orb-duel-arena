@@ -651,9 +651,6 @@ main.vertical {
     font-size: 12px;
     padding: 0 6px;
   }
-  .preview-tools strong {
-    display: none;
-  }
 }
 @media (min-width: 681px) and (max-height: 800px) {
   .preview-tools {
@@ -661,5 +658,29 @@ main.vertical {
   }
   #skill-demo {
     width: min(100%, 360px);
+  }
+}
+
+.preview-tools {
+  flex-wrap: wrap;
+}
+#demo-tip {
+  padding: 0 8px 6px;
+  text-align: center;
+  font-size: 13px;
+  color: #d2d5dc;
+  line-height: 1.45;
+}
+@media (max-width: 1000px) {
+  .preview-tools strong {
+    font-size: 12px;
+  }
+}
+@media (max-width: 550px) {
+  .preview-tools button {
+    padding: 0 5px;
+  }
+  #demo-tip {
+    font-size: 12px;
   }
 }
