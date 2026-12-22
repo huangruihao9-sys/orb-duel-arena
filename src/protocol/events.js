@@ -36,6 +36,7 @@ export const EVENT_TYPES = Object.freeze({
   GARDEN_BLOOM: 'garden_bloom',
   GARDEN_THORN_HIT: 'garden_thorn_hit',
   FROST_LANCE: 'frost_lance',
+  FROST_CHILL: 'frost_chill',
   FROST_FREEZE: 'frost_freeze',
   FROST_SHATTER: 'frost_shatter',
   LIGHTNING_STRIKE: 'lightning_strike',
@@ -71,9 +72,11 @@ export const EVENT_TYPES = Object.freeze({
   PUPPET_TRANSFER: 'puppet_transfer',
   PUPPET_SNAP: 'puppet_snap',
   SPLIT_DIVIDE: 'split_divide',
+  SPLIT_SHOOT: 'split_shoot',
   SPLIT_MERGE: 'split_merge',
   SPLIT_SUCCEED: 'split_succeed',
   RAGE_CHARGE: 'rage_charge',
+  RAGE_SLASH: 'rage_slash',
   RAGE_UNDYING: 'rage_undying',
   BREW_THROW: 'brew_throw',
   BREW_MIX: 'brew_mix',
@@ -82,6 +85,10 @@ export const EVENT_TYPES = Object.freeze({
   BUILDER_SIEGE_DETONATE: 'builder_siege_detonate',
   GHOST_PHASE: 'ghost_phase',
   GHOST_WISP: 'ghost_wisp',
+
+  // 通用渲染 / 音效辅助事件
+  WIND_WALL_SLAM: 'wind_wall_slam',
+  AREA_BLAST: 'area_blast',
 });
 
 /**
@@ -92,7 +99,7 @@ export const EVENT_TYPES = Object.freeze({
 export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   // 生命周期与基础战斗
   round_start: Object.freeze({ tick: 'number', ballCount: 'number' }),
-  wall_bounce: Object.freeze({ tick: 'number', ballId: 'number', x: 'number', y: 'number', normalX: 'number', normalY: 'number' }),
+  wall_bounce: Object.freeze({ tick: 'number', ballId: 'number', roleKey: 'string', stacks: 'number', hitBarrier: 'boolean', x: 'number', y: 'number', normalX: 'number', normalY: 'number' }),
   collision_chip: Object.freeze({ tick: 'number', aId: 'number', bId: 'number', x: 'number', y: 'number', damage: 'number' }),
   damage: Object.freeze({
     tick: 'number',
@@ -146,21 +153,22 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   }),
 
   // 原 13 角色
-  sword_slash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', x: 'number', y: 'number', damage: 'number', tier: 'number' }),
+  sword_slash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', angle: 'number', stacks: 'number', armorBreak: 'boolean', damage: 'number', tier: 'number', x: 'number', y: 'number' }),
   sword_tier_up: Object.freeze({ tick: 'number', ballId: 'number', tier: 'number', stacks: 'number' }),
   vampire_bite: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number' }),
-  vampire_drain: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', amount: 'number', reserveBalance: 'number' }),
+  vampire_drain: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', amount: 'number', reserveBalance: 'number', isInitial: 'boolean', x: 'number', y: 'number' }),
   portal_open: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
   portal_warp: Object.freeze({ tick: 'number', ballId: 'number', fromEid: 'number', toEid: 'number', fromX: 'number', fromY: 'number', toX: 'number', toY: 'number' }),
   portal_resonate: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', bonusDamage: 'number' }),
-  shield_bash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', cost: 'number', damage: 'number', x: 'number', y: 'number' }),
+  shield_bash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', angle: 'number', cost: 'number', damage: 'number', x: 'number', y: 'number' }),
   garden_seed: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
   garden_bloom: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', radius: 'number', damage: 'number', heal: 'number' }),
-  garden_thorn_hit: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', eid: 'number', damage: 'number', heal: 'number' }),
+  garden_thorn_hit: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', eid: 'number', bloomed: 'boolean', damage: 'number', heal: 'number', x: 'number', y: 'number' }),
   frost_lance: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
+  frost_chill: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', stacks: 'number', x: 'number', y: 'number' }),
   frost_freeze: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number', chillStacksCleared: 'number' }),
   frost_shatter: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', fracturedBonus: 'boolean', lowHpBonus: 'number' }),
-  lightning_strike: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number' }),
+  lightning_strike: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number', hops: 'array', seed: 'number' }),
   lightning_spark_transfer: Object.freeze({ tick: 'number', fromBallId: 'number', toBallId: 'number', detonateAtTick: 'number' }),
   lightning_spark_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', wallTriggered: 'boolean', x: 'number', y: 'number' }),
   charm_cast: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number', speedMultiplier: 'number' }),
@@ -168,22 +176,22 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   charm_trap_trigger: Object.freeze({ tick: 'number', targetId: 'number', eid: 'number', durationTicks: 'number' }),
   gravity_well_spawn: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', pullRadius: 'number' }),
   gravity_well_collapse: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', damage: 'number', coreBonus: 'number' }),
-  wind_gust_burst: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', speedMultiplier: 'number', primaryDamage: 'number' }),
+  wind_gust_burst: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', fromWake: 'boolean', x: 'number', y: 'number', speedMultiplier: 'number', primaryDamage: 'number' }),
   rock_drop: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', impactDelayTicks: 'number' }),
   rock_impact: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', innerDamage: 'number', outerDamage: 'number' }),
   rock_aftershock: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number' }),
   magnet_launch: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', targetId: 'number', outboundDamage: 'number', returnDamage: 'number' }),
   magnet_lock: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', cooldownReductionTicks: 'number' }),
   time_mark: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', delayTicks: 'number' }),
-  time_rewind: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', selfHeal: 'number', extraDamage: 'number' }),
+  time_rewind: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', fromX: 'number', fromY: 'number', toX: 'number', toY: 'number', damage: 'number', selfHeal: 'number', extraDamage: 'number' }),
 
   // 扩展 12 角色
-  ember_loop_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', affectedIds: 'array' }),
+  ember_loop_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', affectedIds: 'array', polygon: 'array', x: 'number', y: 'number' }),
   hive_spawn: Object.freeze({ tick: 'number', ballId: 'number', beeEids: 'array' }),
   hive_sting: Object.freeze({ tick: 'number', beeEid: 'number', targetId: 'number', damage: 'number' }),
-  mirror_summon: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', durationTicks: 'number' }),
+  mirror_summon: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', durationTicks: 'number', mimicRoleKey: ['string', 'null'], targetId: ['number', 'null'] }),
   mirror_swap: Object.freeze({ tick: 'number', ballId: 'number', fromX: 'number', fromY: 'number', toX: 'number', toY: 'number', damageReductionRatio: 'number' }),
-  mirror_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', shardCount: 'number' }),
+  mirror_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', shardCount: 'number', x: 'number', y: 'number' }),
   dice_roll: Object.freeze({ tick: 'number', ballId: 'number', face: 'number', streak: 'number' }),
   dice_jackpot: Object.freeze({ tick: 'number', ballId: 'number', bonusShield: 'number', coinCount: 'number', damagePerCoin: 'number' }),
   plague_infect: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', durationTicks: 'number', damagePerSecond: 'number' }),
@@ -191,20 +199,83 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   tide_wave: Object.freeze({ tick: 'number', ballId: 'number', direction: 'number', damage: 'number' }),
   puppet_link: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', eid: 'number', durationTicks: 'number', transferRatio: 'number' }),
   puppet_transfer: Object.freeze({ tick: 'number', sourceId: 'number', relayId: 'number', targetId: 'number', transferredDamage: 'number' }),
-  puppet_snap: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', snapDamage: 'number' }),
+  puppet_snap: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', overstretched: 'boolean', snapDamage: 'number' }),
   split_divide: Object.freeze({ tick: 'number', ballId: 'number', thresholdRatio: 'number', childIds: 'array' }),
+  split_shoot: Object.freeze({ tick: 'number', ballId: 'number', x: 'number', y: 'number', missileCount: 'number' }),
   split_merge: Object.freeze({ tick: 'number', ballId: 'number', healedAmount: 'number' }),
   split_succeed: Object.freeze({ tick: 'number', predecessorId: 'number', successorId: 'number' }),
   rage_charge: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', bonusDamage: 'number' }),
+  rage_slash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', x: 'number', y: 'number', angle: 'number', damage: 'number', heal: 'number' }),
   rage_undying: Object.freeze({ tick: 'number', ballId: 'number', hpLeft: 'number', invulnerableTicks: 'number' }),
   brew_throw: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', reagentIndex: 'number', x: 'number', y: 'number' }),
-  brew_mix: Object.freeze({ tick: 'number', ballId: 'number', aEid: 'number', bEid: 'number', mixKind: 'string' }),
+  brew_mix: Object.freeze({ tick: 'number', ballId: 'number', aEid: 'number', bEid: 'number', mixKind: 'string', x: 'number', y: 'number' }),
   builder_wall_place: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', wallCount: 'number' }),
-  builder_wall_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', splashDamage: 'number' }),
+  builder_wall_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', splashDamage: 'number', x: 'number', y: 'number' }),
   builder_siege_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number' }),
   ghost_phase: Object.freeze({ tick: 'number', ballId: 'number', durationTicks: 'number' }),
   ghost_wisp: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number' }),
+
+  // 通用渲染 / 音效辅助事件
+  wind_wall_slam: Object.freeze({ tick: 'number', ballId: 'number', ownerId: 'number', x: 'number', y: 'number', normalX: 'number', normalY: 'number', damage: 'number', isPrimary: 'boolean' }),
+  area_blast: Object.freeze({ tick: 'number', ownerId: ['number', 'null'], roleKey: 'string', x: 'number', y: 'number', radius: 'number', variant: 'string', durationTicks: 'number', impactPower: 'number' }),
 });
+
+/**
+ * 可摧毁场地实体种类（frozen），供 deployable_destroyed.entityKind 与
+ * entities 集合的 kind 字段共用（阶段 2.1 引擎与客户端双线严格共用）。
+ */
+export const DEPLOYABLE_ENTITY_KINDS = Object.freeze(['portal', 'thorn', 'bee', 'wall', 'mirror']);
+
+/**
+ * 伤害通道 kind 枚举（frozen，44 项，覆盖全 25 角色与体碰通道），
+ * 供 damage.kind / area_blast 变体归因与客户端音效/震屏分级使用。
+ */
+export const DAMAGE_KINDS = Object.freeze([
+  'contact',
+  'sword_slash',
+  'sword_wave',
+  'vampire_drain',
+  'portal_beam',
+  'shield_bash',
+  'shield_counter',
+  'garden_thorn',
+  'frost_shatter',
+  'lightning_strike',
+  'lightning_spark',
+  'charm_heartbreak',
+  'gravity_collapse',
+  'wind_gust',
+  'wind_slam',
+  'rock_impact',
+  'rock_aftershock',
+  'magnet_outbound',
+  'magnet_return',
+  'time_rewind',
+  'ember_burn',
+  'ember_loop',
+  'hive_sting',
+  'mirror_mimic',
+  'mirror_shard',
+  'dice_self',
+  'dice_shot',
+  'dice_steal',
+  'dice_bomb',
+  'dice_coin',
+  'plague_tick',
+  'tide_wave',
+  'puppet_transfer',
+  'puppet_snap',
+  'split_cell',
+  'split_orb',
+  'rage_strike',
+  'brew_splash',
+  'brew_mix',
+  'builder_wall',
+  'builder_shatter',
+  'builder_siege',
+  'ghost_phase',
+  'ghost_wisp',
+]);
 
 /** 基础事件工厂：校验类型与 payload 后返回冻结的 plain object。 */
 export function createEvent(type, payload = {}) {
