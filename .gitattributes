@@ -1,0 +1,19 @@
+# Normalize all text files to LF on checkout and commit
+* text=auto eol=lf
+
+# Explicitly mark common binary assets (for future media/font additions)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.avif binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
