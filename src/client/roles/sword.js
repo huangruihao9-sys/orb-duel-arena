@@ -174,6 +174,8 @@ export const plugin = Object.freeze({
       ctx.translate(s.x ?? ball.x ?? 0, s.y ?? ball.y ?? 0);
       ctx.rotate(s.angle ?? 0);
       ctx.globalAlpha = (1 - k) ** 0.65;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = level === 3 ? '#00dfff' : GOLD;
 
       for (let i = 0; i < 3; i++) {
         const radius = r - 10 * i;

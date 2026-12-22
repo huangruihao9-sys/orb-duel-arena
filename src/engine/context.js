@@ -117,8 +117,15 @@ export function createContext(state, pendingEvents) {
       applyImpact(ctx, target, amount, source, opts);
       return Math.max(0, before - target.hp);
     },
+    emitBlast(source, at, radius, variant, impactPower = 4) {
+      ctx.emit('area_blast', {
+        ownerId: source.id, roleKey: source.roleKey, x: at.x, y: at.y,
+        radius, variant, durationTicks: 48, impactPower,
+      });
+    },
     /** 等价基线 blast(p, a, r, n)：对半径内全部存活敌人结算 impact 伤害。 */
-    blast(source, at, radius, amount, opts = {}) {
+    blast(source, at, radius, amount, { variant, ...opts } = {}) {
+      ctx.emitBlast(source, at, radius, variant ?? opts.kind);
       let total = 0;
       for (const target of state.balls) {
         if (target === source || !target.alive) continue;

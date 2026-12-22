@@ -188,6 +188,7 @@ export class MatchEngine {
           width: command.width,
           height: command.height,
           seats: normalizeSeats(command.seats),
+          seed: command.seed ?? this.#config.seed,
         };
         this.#pendingEvents.length = 0;
         this.#buildState(createRng(this.#config.seed));
@@ -212,6 +213,7 @@ export class MatchEngine {
         break;
       }
       case COMMAND_TYPES.RESET: {
+        this.#config.seed = command.seed ?? this.#config.seed;
         this.#pendingEvents.length = 0;
         this.#buildState(createRng(this.#config.seed));
         break;

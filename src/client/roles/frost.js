@@ -70,18 +70,13 @@ export const plugin = Object.freeze({
 
     for (const s of shards) {
       if (!s || s.ownerId !== ball.id) continue;
-      if (s.kind != null && s.kind !== 'frost') continue;
+      if (s.kind != null && s.kind !== 'frost' && s.kind !== 'lance') continue;
       const sx = s.x ?? 0;
       const sy = s.y ?? 0;
-      let dir = 0;
-      if (Number.isFinite(s.angle)) {
-        dir = s.angle;
-      } else if (Number.isFinite(s.vx) && Number.isFinite(s.vy) && (s.vx !== 0 || s.vy !== 0)) {
-        dir = Math.atan2(s.vy, s.vx);
-      } else if (s.targetId != null && Array.isArray(balls)) {
-        const target = balls.find((b) => b.id === s.targetId);
-        if (target) dir = Math.atan2((target.y ?? 0) - sy, (target.x ?? 0) - sx);
-      }
+      const target = balls?.find((b) => b.id === s.targetId);
+      const dir = target
+        ? Math.atan2(target.y - sy, target.x - sx)
+        : s.angle ?? Math.atan2(s.vy ?? 0, s.vx ?? 0);
 
       ctx.save();
       ctx.translate(sx, sy);

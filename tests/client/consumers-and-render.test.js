@@ -301,7 +301,7 @@ function buildAll73ProtocolEvents() {
     portal_resonate: { tick, ballId: 3, eid: 18, bonusDamage: 3 },
     shield_bash: { tick, ballId: 4, targetId: 1, angle: 0.4, cost: 6, damage: 17, x: 300, y: 120 },
     garden_seed: { tick, ballId: 5, eid: 19, x: 240, y: 340 },
-    garden_bloom: { tick, ballId: 5, eid: 19, radius: 77, damage: 12, heal: 3 },
+    garden_bloom: { tick, x: 240, y: 340, ballId: 5, eid: 19, radius: 77, damage: 12, heal: 3 },
     garden_thorn_hit: { tick, ballId: 5, targetId: 1, eid: 19, bloomed: true, damage: 12, heal: 3, x: 240, y: 340 },
     frost_lance: { tick, ballId: 6, eid: 2, x: 250, y: 200 },
     frost_chill: { tick, ballId: 6, targetId: 1, stacks: 2, x: 120, y: 120 },

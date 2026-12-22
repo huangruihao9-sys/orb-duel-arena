@@ -110,7 +110,7 @@ export class FeedbackConsumer {
           break;
 
         case EVENT_TYPES.AREA_BLAST:
-          this.impact(e.impactPower > 0 ? e.impactPower : 4);
+          this.impact(e.impactPower ?? 4);
           break;
 
         case EVENT_TYPES.DAMAGE:

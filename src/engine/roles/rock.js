@@ -5,8 +5,7 @@
 // 对 165 内球结算伤害（65 内 18 / 外 12，均 +floor(0.6×shield)，impact→hurt 通道）
 // 并留下 720 tick 地裂（faults 集合）；地裂激活期间，曾远离 85 以外的球回到
 // 断层附近即触发 7 点余震（一次余震后地裂消失）。
-// 契约说明：基线巨石循环为全局遍历（含主人已阵亡的孤儿巨石），引擎由首个存活
-// 落岩球在自身相位内顺带推进孤儿巨石，保持等价。
+// 巨石在全部落岩球施放后统一推进，施法者阵亡不会打断飞行。
 import { BALL_RADIUS, DT } from '../../config/constants.js';
 import { applyDamage, applyImpact, releaseGrapple } from '../rules/damage.js';
 
@@ -61,14 +60,16 @@ function landBoulder(ctx, boulder) {
   // 地裂替换：同一落岩球同时至多一条断层（等价基线 p.fault 覆盖写）
   const previous = state.entities.faults.find((f) => f.ownerId === boulder.ownerId);
   if (previous) ctx.destroyEntity(previous, { silent: true });
-  ctx.spawnEntity('faults', {
-    kind: 'fault',
-    ownerId: boulder.ownerId,
-    x: impactX,
-    y: impactY,
-    endTick: tick + FAULT_DURATION_TICKS,
-    outIds: {},
-  });
+  if (owner?.alive) {
+    ctx.spawnEntity('faults', {
+      kind: 'fault',
+      ownerId: boulder.ownerId,
+      x: impactX,
+      y: impactY,
+      endTick: tick + FAULT_DURATION_TICKS,
+      outIds: {},
+    }, FAULT_DURATION_TICKS);
+  }
   ctx.emit('rock_impact', {
     ballId: boulder.ownerId,
     eid: boulder.eid,
@@ -102,30 +103,17 @@ function landBoulder(ctx, boulder) {
 /**
  * 巨石推进（等价基线 boulders 全局循环 + 过期过滤）：
  * 每枚巨石 age 每 tick +1（含施放当帧，等价基线 ++r.age），命中空中时长即落地；
- * 超过滞空 + 60 tick 的巨石静默移除。孤儿巨石（主人阵亡）由首个存活落岩球代为推进。
+ * 超过滞空 + 60 tick 的巨石静默移除。与爆骰共用集合，按 kind 区分。
  */
-function advanceBoulders(ctx, ball) {
-  const { state } = ctx;
-  const own = state.entities.boulders.filter((r) => r.ownerId === ball.id);
-  const firstAlive = state.balls.find((b) => b.alive && b.roleKey === 'rock') ?? null;
-  let list = own;
-  if (firstAlive === ball) {
-    const orphans = state.entities.boulders.filter((r) => {
-      if (r.ownerId === ball.id) return false;
-      const owner = r.ownerId != null ? ctx.ballById(r.ownerId) : null;
-      return !owner || !owner.alive;
-    });
-    list = own.concat(orphans).sort((a, b) => a.eid - b.eid);
-  }
-  for (const boulder of list) {
-    boulder.age += 1;
-    if (boulder.age !== AIR_TICKS) continue;
-    landBoulder(ctx, boulder);
-  }
-  for (const boulder of list) {
-    if (boulder.age >= AIR_TICKS + BOULDER_LINGER_TICKS) {
-      ctx.destroyEntity(boulder, { silent: true });
-    }
+export function advanceBoulders(ctx) {
+  for (const rock of [...ctx.state.entities.boulders]) {
+    if (rock.kind !== 'rock') continue;
+    const age = ++rock.age;
+    rock.impacted = age >= AIR_TICKS;
+    rock.flightProgress = Math.min(1, age / AIR_TICKS);
+    rock.impactProgress = Math.max(0, Math.min(1, (age - AIR_TICKS) / BOULDER_LINGER_TICKS));
+    if (age === AIR_TICKS) landBoulder(ctx, rock);
+    if (age >= AIR_TICKS + BOULDER_LINGER_TICKS) ctx.destroyEntity(rock, { silent: true });
   }
 }
 
@@ -167,10 +155,7 @@ export const rockPlugin = {
     // ① 地裂维护（冻结中也结算，等价基线顺序）
     maintainFault(ctx, ball);
     // ② 充能：冻结完全暂停（等价基线 continue）
-    if (ball.frozenTicks > 0) {
-      advanceBoulders(ctx, ball);
-      return;
-    }
+    if (ball.frozenTicks > 0) return;
     rs.cool = Math.min(ROCK_COOLDOWN_TICKS, rs.cool + 1);
     // ③ 施放：被咬合只挡施放（等价基线 held 分支）；冷却满即清零，无目标也清零
     if (ball.grappledById == null && rs.cool >= ROCK_COOLDOWN_TICKS) {
@@ -185,13 +170,15 @@ export const rockPlugin = {
           : target.push
             ? 2.5
             : 1;
+        const impactX = predict(target.x, target.vx * factor, state.width);
+        const impactY = predict(target.y, target.vy * factor, state.height);
         const boulder = ctx.spawnEntity('boulders', {
           kind: 'rock',
           ownerId: ball.id,
           x: ball.x,
           y: ball.y,
-          impactX: predict(target.x, target.vx * factor, state.width),
-          impactY: predict(target.y, target.vy * factor, state.height),
+          impactX, impactY, targetX: impactX, targetY: impactY,
+          airTicks: AIR_TICKS, lingerTicks: BOULDER_LINGER_TICKS,
           age: 0,
         }, AIR_TICKS + BOULDER_LINGER_TICKS);
         ctx.emit('rock_drop', {
@@ -203,8 +190,6 @@ export const rockPlugin = {
         });
       }
     }
-    // ④ 巨石推进（等价基线全局巨石循环）
-    advanceBoulders(ctx, ball);
   },
   onWallBounce() {
     return 0;
@@ -212,7 +197,10 @@ export const rockPlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    const fault = ctx.state.entities.faults.find((f) => f.ownerId === ball.id);
+    if (fault) ctx.destroyEntity(fault, { silent: true });
+  },
   getTelemetry(ball, ctx) {
     return {
       kind: 'rock',

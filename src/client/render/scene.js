@@ -169,7 +169,9 @@ export class ArenaRenderer {
     }
 
     // ── L1: 地面持续区域与预警标记 ──────────────────────────────────────
-    for (const ball of aliveBalls) {
+    for (const ball of balls) {
+      // 已投出的落岩在施法者阵亡后仍会落地。
+      if ((!ball.alive || ball.hp <= 0) && ball.roleKey !== 'rock') continue;
       const plugin = this.registry?.get?.(ball.roleKey);
       if (plugin?.drawUnderlay) {
         plugin.drawUnderlay(ctx, makeFrame(ball, { layer: 'L1' }));
@@ -558,9 +560,10 @@ export class ArenaRenderer {
     if (Array.isArray(vfxStore.texts) && vfxStore.texts.length > 0) {
       ctx.save();
       for (const t of vfxStore.texts) {
-        if (t.life <= 0 || !t.msg) continue;
+        const content = t.text ?? t.msg;
+        if (t.life <= 0 || !content) continue;
         ctx.globalAlpha = Math.min(1, Math.max(0, t.life * 5));
-        label(ctx, t.msg, t.x, t.y, t.color || '#ffffff', 24, {
+        label(ctx, content, t.x, t.y, t.color || '#ffffff', 24, {
           strokeColor: '#08090d',
           strokeWidth: 2.5,
         });

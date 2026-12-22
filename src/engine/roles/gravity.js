@@ -115,6 +115,9 @@ function processWells(ctx) {
       continue;
     }
     well.age += 1;
+    well.collapsed = well.age >= WELL_LIFE_TICKS;
+    well.activeProgress = Math.min(1, well.age / WELL_LIFE_TICKS);
+    well.collapseProgress = Math.max(0, Math.min(1, (well.age - WELL_LIFE_TICKS) / WELL_LINGER_TICKS));
     if (well.age < WELL_LIFE_TICKS) {
       absorbMass(ctx, well, owner);
       continue;
@@ -163,6 +166,8 @@ export const gravityPlugin = {
             y,
             age: 0,
             mass: 0,
+            activeTicks: WELL_LIFE_TICKS,
+            collapseTicks: WELL_LINGER_TICKS,
           }, WELL_LIFE_TICKS + WELL_LINGER_TICKS);
           ctx.emit('gravity_well_spawn', { ballId: ball.id, eid: well.eid, x, y, pullRadius: PULL_RADIUS });
         }

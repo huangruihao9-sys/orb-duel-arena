@@ -31,11 +31,12 @@ export const COMMAND_PAYLOAD_FIELDS = Object.freeze({
     width: '正数，场地逻辑宽度，范围 ARENA_SIZE_MIN..ARENA_SIZE_MAX',
     height: '正数，场地逻辑高度，范围 ARENA_SIZE_MIN..ARENA_SIZE_MAX',
     seats: 'SeatConfig 数组，长度 MIN_SEATS..MAX_SEATS',
+    seed: '可选非负整数，重建对局时的 RNG 种子',
   }),
   start: Object.freeze({}),
   pause: Object.freeze({}),
   resume: Object.freeze({}),
-  reset: Object.freeze({}),
+  reset: Object.freeze({ seed: '可选非负整数，缺省沿用当前种子' }),
   loadScenario: Object.freeze({
     scenarioId: '非空字符串，场景标识（src/engine/scenarios 提供的确定性场景）',
     seed: '可选非负整数，注入确定性 RNG 的种子',
@@ -101,8 +102,8 @@ function createCommand(type, payload = {}) {
  * @param {SeatConfig[]} args.seats 出战座位（2～8 个）。
  * @returns {Readonly<object>} 冻结的 configure 命令。
  */
-export function createConfigureCommand({ width, height, seats }) {
-  return createCommand(COMMAND_TYPES.CONFIGURE, { width, height, seats });
+export function createConfigureCommand({ width, height, seats, seed }) {
+  return createCommand(COMMAND_TYPES.CONFIGURE, { width, height, seats, ...(seed != null ? { seed } : {}) });
 }
 
 /** start：从 ready 状态开战。 */
@@ -121,8 +122,8 @@ export function createResumeCommand() {
 }
 
 /** reset：清空对局回到 ready 状态。 */
-export function createResetCommand() {
-  return createCommand(COMMAND_TYPES.RESET);
+export function createResetCommand({ seed } = {}) {
+  return createCommand(COMMAND_TYPES.RESET, seed != null ? { seed } : {});
 }
 
 /**
@@ -173,6 +174,9 @@ export function validateCommand(command) {
     if (!allowedKeys.includes(key)) errors.push(`unknown field "${key}" for ${command.type}`);
   }
 
+  if (command.seed != null && (!Number.isInteger(command.seed) || command.seed < 0)) {
+    errors.push('command.seed must be a non-negative integer when present');
+  }
   switch (command.type) {
     case COMMAND_TYPES.CONFIGURE: {
       for (const key of ['width', 'height']) {
@@ -198,12 +202,6 @@ export function validateCommand(command) {
     case COMMAND_TYPES.LOAD_SCENARIO: {
       if (typeof command.scenarioId !== 'string' || command.scenarioId.length === 0) {
         errors.push('command.scenarioId must be a non-empty string');
-      }
-      if (
-        command.seed != null &&
-        (typeof command.seed !== 'number' || !Number.isInteger(command.seed) || command.seed < 0)
-      ) {
-        errors.push('command.seed must be a non-negative integer when present');
       }
       break;
     }

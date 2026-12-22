@@ -31,9 +31,14 @@ import { bindAppControls } from '../ui/controls.js';
 
 const DEFAULT_SEATS = Object.freeze([{ roleKey: 'sword' }, { roleKey: 'vampire' }]);
 
+function nextBrowserSeed() {
+  return (Math.random() * 0x7fffffff) >>> 0 || 1;
+}
+
 export class GameController {
   constructor({
     root = globalThis.document,
+    seed,
     createEngine,
     listScenarios,
     createScenarioEngine,
@@ -49,6 +54,7 @@ export class GameController {
 
     this.root = root ?? globalThis.document ?? null;
     this.createEngine = createEngine;
+    this.seed = seed;
     this.listScenarios = typeof listScenarios === 'function' ? listScenarios : () => [];
     this.createScenarioEngine =
       typeof createScenarioEngine === 'function' ? createScenarioEngine : null;
@@ -76,6 +82,7 @@ export class GameController {
     this.destroyed = false;
 
     this.engine = this.createEngine({
+      seed: this.seed ?? nextBrowserSeed(),
       width: DEFAULT_ARENA_WIDTH,
       height: DEFAULT_ARENA_HEIGHT,
       seats: DEFAULT_SEATS.map((seat) => ({ ...seat })),
@@ -210,6 +217,9 @@ export class GameController {
 
   dispatch(command) {
     if (!command || typeof command !== 'object') return this.getSnapshot();
+    if (command.type === COMMAND_TYPES.CONFIGURE || command.type === COMMAND_TYPES.RESET) {
+      command = { ...command, seed: command.seed ?? this.seed ?? nextBrowserSeed() };
+    }
 
     switch (command.type) {
       case COMMAND_TYPES.CONFIGURE: {
@@ -221,6 +231,7 @@ export class GameController {
             width: command.width,
             height: command.height,
             seats: command.seats,
+            seed: command.seed,
           });
         }
         this.mainVfx?.reset?.();
@@ -346,6 +357,7 @@ export class GameController {
     switch (command.type) {
       case COMMAND_TYPES.CONFIGURE:
         return engine.configure?.({
+          seed: command.seed,
           width: command.width,
           height: command.height,
           seats: command.seats,
@@ -357,7 +369,7 @@ export class GameController {
       case COMMAND_TYPES.RESUME:
         return engine.resume?.();
       case COMMAND_TYPES.RESET:
-        return engine.reset?.();
+        return engine.reset?.({ seed: command.seed });
       case COMMAND_TYPES.STEP:
         return engine.step?.(command.ticks ?? 1);
       case COMMAND_TYPES.LOAD_SCENARIO:

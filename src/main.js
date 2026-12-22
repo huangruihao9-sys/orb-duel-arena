@@ -9,9 +9,10 @@ import { mountApp } from './client/app.js';
  * 组合真实引擎与真实客户端，返回应用句柄（供测试断言与手动卸载）。
  * @param {Document|null} [root] DOM 根；缺省回落到 globalThis.document。
  */
-export function boot(root) {
+export function boot(root, { seed } = {}) {
   return mountApp({
     root,
+    seed,
     createEngine: (options) => new MatchEngine(options),
     listScenarios,
     createScenarioEngine: (scenarioId, options) =>

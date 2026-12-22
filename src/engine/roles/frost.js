@@ -137,8 +137,10 @@ function processLances(ctx) {
     const dy = target.y - shard.y;
     const d = Math.hypot(dx, dy);
     if (d > LANCE_HIT_RANGE) {
-      shard.x += (dx * LANCE_STEP_PER_TICK) / d;
-      shard.y += (dy * LANCE_STEP_PER_TICK) / d;
+      shard.vx = (dx * LANCE_STEP_PER_TICK) / d;
+      shard.vy = (dy * LANCE_STEP_PER_TICK) / d;
+      shard.x += shard.vx;
+      shard.y += shard.vy;
       continue;
     }
     ctx.destroyEntity(shard, { silent: true });

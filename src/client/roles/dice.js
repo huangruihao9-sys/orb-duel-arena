@@ -60,7 +60,7 @@ export const plugin = Object.freeze({
     const boulders = snapshot?.entities?.boulders ?? [];
     for (const b of boulders) {
       if (b.ownerId !== ball.id) continue;
-      if (b.kind != null && b.kind !== 'dice') continue;
+      if (b.kind != null && b.kind !== 'dice' && b.kind !== 'bomb') continue;
       ring(ctx, b.x, b.y, b.radius ?? 95, '#ff7adb77', 2);
     }
   },
@@ -73,7 +73,7 @@ export const plugin = Object.freeze({
     const boulders = snapshot?.entities?.boulders ?? [];
     for (const b of boulders) {
       if (b.ownerId !== ball.id) continue;
-      if (b.kind != null && b.kind !== 'dice') continue;
+      if (b.kind != null && b.kind !== 'dice' && b.kind !== 'bomb') continue;
       let lift;
       if (b.remainingTicks != null) {
         lift = Math.min(100, Math.max(0, b.remainingTicks) * 1.8);

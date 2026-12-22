@@ -120,17 +120,19 @@ export const plugin = Object.freeze({
 
     for (const r of beams) {
       if (!r || r.ownerId !== ball.id) continue;
-      const ax = r.ax ?? r.x1 ?? r.fromX ?? r.a?.x ?? r.x ?? 0;
-      const ay = r.ay ?? r.y1 ?? r.fromY ?? r.a?.y ?? r.y ?? 0;
-      const zx = r.zx ?? r.x2 ?? r.toX ?? r.z?.x ?? r.bx ?? ax;
-      const zy = r.zy ?? r.y2 ?? r.toY ?? r.z?.y ?? r.by ?? ay;
+      const ax = r.ax ?? r.aX ?? r.x1 ?? r.fromX ?? r.a?.x ?? r.x ?? 0;
+      const ay = r.ay ?? r.aY ?? r.y1 ?? r.fromY ?? r.a?.y ?? r.y ?? 0;
+      const zx = r.zx ?? r.zX ?? r.x2 ?? r.toX ?? r.z?.x ?? r.bx ?? ax;
+      const zy = r.zy ?? r.zY ?? r.y2 ?? r.toY ?? r.z?.y ?? r.by ?? ay;
       const dx = zx - ax;
       const dy = zy - ay;
       const len = Math.hypot(dx, dy);
       if (len <= 0.5) continue;
 
       const progress = Number.isFinite(r.progress) ? Math.max(0, Math.min(1, r.progress)) : 0;
-      const left = Number.isFinite(r.left) ? Math.max(0, r.left) : (1 - progress) * BEAM_LIFE;
+      const left = Number.isFinite(r.leftTicks)
+        ? Math.max(0, r.leftTicks / TICK_HZ)
+        : Math.max(0, r.left ?? (1 - progress) * BEAM_LIFE);
 
       ctx.save();
       ctx.translate(ax, ay);

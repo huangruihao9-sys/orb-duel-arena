@@ -59,8 +59,8 @@ export const plugin = Object.freeze({
       if (!s || s.ownerId !== ball.id) continue;
       let ageTicks = null;
       if (Number.isFinite(s.ageTicks)) ageTicks = s.ageTicks;
-      else if (Number.isFinite(s.bornTick) && Number.isFinite(snapTick)) {
-        ageTicks = Math.max(0, snapTick - s.bornTick);
+      else if (Number.isFinite(s.born ?? s.bornTick) && Number.isFinite(snapTick)) {
+        ageTicks = Math.max(0, snapTick - (s.born ?? s.bornTick));
       }
 
       const bloomed = Boolean(s.bloomed) || (ageTicks !== null && ageTicks >= 720);

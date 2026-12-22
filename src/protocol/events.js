@@ -162,7 +162,7 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   portal_resonate: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', bonusDamage: 'number' }),
   shield_bash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', angle: 'number', cost: 'number', damage: 'number', x: 'number', y: 'number' }),
   garden_seed: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
-  garden_bloom: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', radius: 'number', damage: 'number', heal: 'number' }),
+  garden_bloom: Object.freeze({ x: 'number', y: 'number', tick: 'number', ballId: 'number', eid: 'number', radius: 'number', damage: 'number', heal: 'number' }),
   garden_thorn_hit: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', eid: 'number', bloomed: 'boolean', damage: 'number', heal: 'number', x: 'number', y: 'number' }),
   frost_lance: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
   frost_chill: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', stacks: 'number', x: 'number', y: 'number' }),

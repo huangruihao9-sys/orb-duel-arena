@@ -41,6 +41,7 @@ function accentOf(roleKey) {
 function resolveBlastColor(roleKey, variant) {
   if (variant) {
     const v = String(variant).toLowerCase();
+    if (v === 'red_gold_extract') return BREW_INKS[2];
     if (v.includes('red') || v.includes('burn') || v.includes('explode')) return BREW_INKS[0];
     if (v.includes('blue') || v.includes('freeze') || v.includes('stasis')) return BREW_INKS[1];
     if (v.includes('gold') || v.includes('extract') || v.includes('siphon')) return BREW_INKS[2];
@@ -294,7 +295,7 @@ export class ClientVfxStore {
           const ball = ballById.get(e.ballId);
           if (e.amount > 0) {
             const col =
-              e.sourceKind === 'garden_thorn'
+              e.sourceKind === 'garden_thorn' || e.sourceKind === 'garden_nectar'
                 ? '#63ed91'
                 : e.sourceKind === 'vampire_drain'
                   ? '#52efa4'
@@ -394,7 +395,7 @@ export class ClientVfxStore {
           if (e.armorBreak) {
             const target = ballById.get(e.targetId);
             const anchor = target ?? { id: e.targetId, x: e.x, y: e.y };
-            this.emitParticles(anchor.x, anchor.y, '#ffdb39', 10, 1);
+            this.emitParticles(anchor.x, anchor.y, '#ffdb39', 12, 1);
             this.emitText(anchor, '破甲', '#ffdb39', snapshot);
           }
           break;
@@ -462,8 +463,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.GARDEN_BLOOM: {
-          const thorn = snapshot?.entities?.thorns?.find((t) => t.eid === e.eid);
-          if (thorn) this.emitParticles(thorn.x, thorn.y, '#baff73', 10, 1);
+          this.emitParticles(e.x, e.y, '#baff73', 10, 1);
           break;
         }
 
