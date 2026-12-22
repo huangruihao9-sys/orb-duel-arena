@@ -17,6 +17,7 @@ import { ClientVfxStore, MAX_PARTICLES } from '../../src/client/vfx/store.js';
 import { AudioConsumer } from '../../src/client/audio/consumer.js';
 import { FeedbackConsumer } from '../../src/client/feedback/consumer.js';
 import { ArenaRenderer } from '../../src/client/render/scene.js';
+import { label } from '../../src/client/render/primitives.js';
 import { ArenaViewport } from '../../src/client/render/viewport.js';
 import { PortraitCache } from '../../src/client/render/portraits.js';
 import { SpriteCache } from '../../src/client/render/sprites.js';
@@ -574,4 +575,45 @@ test('PortraitCache 按需惰性渲染全部 25 角色肖像并使用 plugin.por
     assert.equal(cache.has(meta.key), true);
   }
   assert.equal(createdCanvases, 25);
+});
+
+test('label 在 save/restore 回滚 ctx.font 后仍无条件重设字体（防 HP 数字缩成 10px 回归）', () => {
+  // 带真实 save()/restore() 状态栈语义的轻量 mock：restore 还原包括 font 在内的全部属性
+  const stateStack = [];
+  const state = { font: '10px sans-serif' };
+  const ctx = {
+    get font() {
+      return state.font;
+    },
+    set font(value) {
+      state.font = String(value);
+    },
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    fillStyle: '',
+    strokeStyle: '',
+    lineJoin: 'miter',
+    lineWidth: 1,
+    save() {
+      stateStack.push({ ...state });
+    },
+    restore() {
+      Object.assign(state, stateStack.pop());
+    },
+    fillText: () => {},
+    strokeText: () => {},
+  };
+
+  // 第一球：restore 会把真实 ctx.font 回滚回默认 '10px sans-serif'
+  ctx.save();
+  label(ctx, '86', 0, 0, '#ffffff', 21);
+  assert.equal(ctx.font, '900 21px system-ui');
+  ctx.restore();
+  assert.equal(ctx.font, '10px sans-serif', '前置条件：restore 必须真实回滚 font');
+
+  // 第二球：label 必须再次设置 font——任何 JS 侧 font 缓存都会让这里退化成 10px
+  ctx.save();
+  label(ctx, '86', 0, 0, '#ffffff', 21);
+  assert.equal(ctx.font, '900 21px system-ui', 'restore 后第二次 label 必须重设字体，绝不退化为 10px sans-serif');
+  ctx.restore();
 });
