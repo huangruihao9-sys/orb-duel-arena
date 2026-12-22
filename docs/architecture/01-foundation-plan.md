@@ -142,7 +142,7 @@ All arena entities live under `snapshot.entities` as flat arrays keyed by entity
 - `wells[]`: Gravity black holes
 - `gusts[]`: Wind gusts & Tide waves
 - `boulders[]`: Rock falling boulders & Dice bomb dice
-- `links[]`: Puppet tethers (includes `tensionRatio` in `[0, 1]` and `targetAId` / `targetBId`)
+- `links[]`: Puppet tethers (includes `tensionRatio` in `[0, 1]` and `aId` / `bId`)
 - `missiles[]`: Homing/boomerang projectiles (Magnet disc, airborne Brew bottles, Hive bees)
 - Plus role-owned field primitives (`portals`, `thorns`, `walls`, `flames`, `honey`, `potions`, `mirrors`, `subOrbs`, `faults`, `heartTraps`, `timeMarks`) serialized with flat ID references.
 
