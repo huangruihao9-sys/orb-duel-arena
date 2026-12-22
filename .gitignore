@@ -1,4 +1,22 @@
+# Dependencies
 node_modules/
-.DS_Store
+
+# Test & coverage outputs
+coverage/
+
+# Logs
 *.log
+
+# Environment secrets
+.env
+.env.*
+
+# OS artifacts
+.DS_Store
 Thumbs.db
+
+# Editor / IDE directories
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
