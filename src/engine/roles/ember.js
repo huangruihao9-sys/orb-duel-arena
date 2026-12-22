@@ -119,7 +119,7 @@ export const emberPlugin = {
       if (rs.hits[target.id] > tick) continue;
       if (path.some((point) => Math.hypot(point.x - target.x, point.y - target.y) < BURN_RADIUS)) {
         rs.hits[target.id] = tick + BURN_LOCK_TICKS;
-        ctx.hit(ball, target, BURN_DAMAGE, { kind: 'ember_burn' });
+        ctx.hit(ball, target, BURN_DAMAGE, { reportHit: true, kind: 'ember_burn' });
         rs.lastAt = tick;
       }
     }
@@ -130,7 +130,9 @@ export const emberPlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('flames', ball.id);
+  },
   getTelemetry(ball, ctx) {
     let trailCount = 0;
     for (const point of ctx.state.entities.flames) {

@@ -3,7 +3,7 @@
 // - 每 480 tick 在脚下播种一株荆棘（ctx.ready 等价基线 !held && !frozen && ++growth >= period；
 //   被咬合/冻结时冷却暂停），每主 cap 6，超限静默移除最旧（等价基线 push + shift）。
 // - 荆棘 90 tick 成熟后可击；从最新到最旧扫描（等价基线 i 从末尾递减），首个进入半径的
-//   存活球触发花击：荆棘消耗为花（garden_bloom），对目标结算 9 伤害（开花后 720 tick +3，
+//   存活球触发花击：荆棘消耗为花（garden_thorn_hit），对目标结算 9 伤害（开花后 720 tick +3，
 //   半径 63 → 77，garden_thorn 通道），花匠回复 2（开花 +1）；每株每 tick 至多击一球，
 //   主人阵亡即停止扫描（等价基线 i >= 0 && p.hp）。
 // 实体：entities.thorns（荆棘，可摧毁部署物 kind 'thorn'）——被黑洞吞（180 半径）/主人阵亡
@@ -26,22 +26,15 @@ function isLiving(ball) {
 
 /**
  * 花击结算（等价基线命中分支：splice → flowers.push → hurt → 回血 → 释放交由引擎）。
- * 花击属主动消耗而非被摧毁：荆棘静默移除，garden_bloom + garden_thorn_hit 承载语义。
+ * 花击属主动消耗而非被摧毁：荆棘静默移除，garden_thorn_hit 承载语义。
  */
-function strikeThorn(ctx, ball, thorn, target, bloomed, radius) {
+function strikeThorn(ctx, ball, thorn, target, bloomed) {
   ctx.destroyEntity(thorn, { silent: true });
   const damage = THORN_DAMAGE + (bloomed ? BLOOM_DAMAGE_BONUS : 0);
   const heal = NECTAR_HEAL + (bloomed ? BLOOM_HEAL_BONUS : 0);
   const dealt = ctx.applyDamage(target, damage, { source: ball, kind: 'garden_thorn' });
   // 回血上限与死亡保护由引擎 heal 通道处理（等价基线 min(nectar, maxHp - hp) + if (p.hp)）
   const healed = ctx.heal(ball, heal, 'garden_nectar');
-  ctx.emit('garden_bloom', {
-    ballId: ball.id,
-    eid: thorn.eid,
-    radius,
-    damage: dealt,
-    heal: healed,
-  });
   ctx.emit('garden_thorn_hit', {
     ballId: ball.id,
     targetId: target.id,
@@ -83,13 +76,21 @@ export const gardenPlugin = {
       const thorn = thorns[i];
       if (thorn.ownerId !== ball.id) continue;
       const age = tick - thorn.born;
-      if (age < SEEDLING_TICKS) continue;
       const bloomed = age >= BLOOM_TICKS;
       const radius = THORN_REACH + (bloomed ? BLOOM_RADIUS_BONUS : 0);
+      Object.assign(thorn, { ageTicks: age, mature: age >= SEEDLING_TICKS, bloomed, radius });
+      if (!thorn.mature) continue;
+      // 开花只改变范围和数值。命中才消耗荆棘、扣血、回血。
+      if (age === BLOOM_TICKS) {
+        ctx.emit('garden_bloom', {
+          ballId: ball.id, eid: thorn.eid, x: thorn.x, y: thorn.y,
+          radius, damage: THORN_DAMAGE + BLOOM_DAMAGE_BONUS, heal: NECTAR_HEAL + BLOOM_HEAL_BONUS,
+        });
+      }
       for (const target of state.balls) {
         if (target === ball || !isLiving(target)) continue;
         if ((thorn.x - target.x) ** 2 + (thorn.y - target.y) ** 2 > radius * radius) continue;
-        strikeThorn(ctx, ball, thorn, target, bloomed, radius);
+        strikeThorn(ctx, ball, thorn, target, bloomed);
         break;
       }
     }

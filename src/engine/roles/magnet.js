@@ -74,6 +74,7 @@ export const magnetPlugin = {
         tagId: null,
         angle: 0,
         hitIds: {},
+        tail: [],
       });
       ctx.emit('magnet_launch', {
         ballId: ball.id,
@@ -84,6 +85,9 @@ export const magnetPlugin = {
       });
     }
     // ③ 磁盘推进（施放当帧即推进，等价基线）
+    disc.tail ??= [];
+    disc.tail.unshift([disc.x, disc.y]);
+    if (disc.tail.length > 10) disc.tail.pop();
     const goal = disc.back ? ball : ctx.ballById(disc.targetId);
     if (!disc.glideTicks || disc.back) {
       disc.angle = Math.atan2(goal.y - disc.y, goal.x - disc.x);
@@ -130,15 +134,17 @@ export const magnetPlugin = {
       if (target.id === disc.targetId && !disc.back) disc.glideTicks = GLIDE_TICKS;
       applyDamage(ctx, target, (disc.back ? RETURN_DAMAGE : OUTBOUND_DAMAGE) + Math.floor(target.shield * 0.95), {
         source: ball,
-        kind: disc.back ? 'magnet_return' : 'magnet_outbound',
+        reportHit: true, kind: disc.back ? 'magnet_return' : 'magnet_outbound',
       });
       releaseDeadGrapples(ctx, [ball, target]);
       // 主人阵亡（破盾反伤）即停止本帧命中结算（等价基线 break）
       if (!isAlive(ball)) break;
     }
+    if (!ball.alive) return;
     // ⑥ 回收 / 折返判定
     if (disc.back) {
       if (Math.hypot(disc.x - ball.x, disc.y - ball.y) <= BALL_RADIUS) {
+        ctx.emit('magnet_catch', { ballId: ball.id, eid: disc.eid });
         ctx.destroyEntity(disc);
       }
     } else {
@@ -153,6 +159,7 @@ export const magnetPlugin = {
         flip = true;
       }
       if (flip) {
+        ctx.emit('magnet_turnaround', { ballId: ball.id, eid: disc.eid });
         disc.back = true;
         disc.hitIds = {};
       }
@@ -164,7 +171,9 @@ export const magnetPlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('missiles', ball.id, 'disc');
+  },
   getTelemetry(ball, ctx) {
     const rs = ball.roleState;
     const disc = ctx.state.entities.missiles.find((m) => m.kind === 'disc' && m.ownerId === ball.id) ?? null;

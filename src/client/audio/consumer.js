@@ -144,6 +144,7 @@ const EXPANSION_CAST_ROLE_BY_EVENT = Object.freeze({
   [EVENT_TYPES.BREW_MIX]: 'brew',
   [EVENT_TYPES.BUILDER_WALL_PLACE]: 'builder',
   [EVENT_TYPES.BUILDER_WALL_SHATTER]: 'builder',
+  [EVENT_TYPES.BUILDER_SIEGE_DETONATE]: 'builder',
   [EVENT_TYPES.GHOST_PHASE]: 'ghost',
   [EVENT_TYPES.GHOST_WISP]: 'ghost',
 });
@@ -334,7 +335,11 @@ export class AudioConsumer {
     for (const e of events) {
       if (!e || typeof e.type !== 'string') continue;
       const keyBallId = e.ballId ?? e.sourceId ?? e.targetId ?? e.aId ?? null;
-      if (this._shouldThrottle(e.type, keyBallId)) continue;
+      if (e.type === EVENT_TYPES.BREW_THROW && e.mixed) continue;
+      // 固定节拍按模拟 tick 触发，批量步进和倍速播放也不能吞掉相邻音符。
+      const scheduled = e.type === EVENT_TYPES.DICE_VOLLEY || e.type === EVENT_TYPES.TIME_TICK;
+      const key = e.type === EVENT_TYPES.SKILL_HIT ? e.kind : e.type;
+      if (!scheduled && this._shouldThrottle(key, keyBallId)) continue;
 
       switch (e.type) {
         case EVENT_TYPES.WALL_BOUNCE:
@@ -490,8 +495,20 @@ export class AudioConsumer {
           this.note(3800, 620, 0.26, 0.15, 'noise');
           break;
 
-        case EVENT_TYPES.MAGNET_LOCK:
+        case EVENT_TYPES.MAGNET_TURNAROUND:
+          this.note(1440, 340, 0.22, 0.07);
+          break;
+
+        case EVENT_TYPES.MAGNET_CATCH:
           this.note(740, 1240, 0.14, 0.075);
+          break;
+
+        case EVENT_TYPES.TIME_TICK:
+          this.note(1260, 810, 0.07, 0.09, 'triangle');
+          break;
+
+        case EVENT_TYPES.HEAL:
+          if (e.sourceKind === 'time_rewind') this.note(540, 1080, 0.28, 0.11, 'sine');
           break;
 
         case EVENT_TYPES.TIME_MARK:
@@ -506,6 +523,10 @@ export class AudioConsumer {
           if (e.selfHeal > 0) this.note(540, 1080, 0.28, 0.11, 'sine');
           break;
 
+        case EVENT_TYPES.DICE_VOLLEY:
+          this.note(880 * 2 ** (e.round / 4), 1760, 0.21, 0.13, 'sine');
+          break;
+
         case EVENT_TYPES.DICE_JACKPOT:
           for (let i = 0; i < 6; i++) {
             this.note(440 * 2 ** (i / 5), 880, 0.23, 0.16, 'triangle', i * 0.11);
@@ -518,7 +539,7 @@ export class AudioConsumer {
           if (e.heal > 0) this.note(310, 830, 0.2, 0.12, 'sine', 0.08);
           break;
 
-        case EVENT_TYPES.DAMAGE:
+        case EVENT_TYPES.SKILL_HIT:
           if (e.kind === 'portal_beam') {
             this.note(1050, 74, 0.32, 0.21, 'triangle');
           } else if (e.kind === 'magnet_outbound') {

@@ -259,13 +259,13 @@ test('balance.js 壁垒与体碰基础数值与原版黄金基线一致', () => 
 
 // ── 三、事件契约 ──────────────────────────────────────────────────────
 
-test('EVENT_TYPES 全小写 snake_case、无重名、覆盖 73 个事件', () => {
+test('EVENT_TYPES 全小写 snake_case、无重名、覆盖 78 个事件', () => {
   const keys = Object.keys(EVENT_TYPES);
   const values = Object.values(EVENT_TYPES);
   assert.equal(keys.length, values.length);
   assert.equal(new Set(values).size, values.length, 'event names must be unique');
   for (const value of values) assert.match(value, SNAKE_CASE_RE, `event name "${value}"`);
-  assert.equal(values.length, 73);
+  assert.equal(values.length, 78);
 });
 
 test('事件类型覆盖生命周期点名事件与全部 25 角色前缀', () => {

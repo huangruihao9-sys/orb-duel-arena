@@ -43,6 +43,15 @@ function buildBallSnapshot(ctx, ball) {
     ball.facingAngle = Math.atan2(ball.vy, ball.vx);
   }
   const charmActive = ball.charmUntil > tick && ball.charmerId != null;
+  // 多个瘟疫施法者各自计时，剩余时间取存活来源的最大值。
+  let plagueTicks = 0;
+  if (ball.alive) {
+    for (const owner of state.balls) {
+      if (owner.alive && owner.roleKey === 'plague') {
+        plagueTicks = Math.max(plagueTicks, (owner.roleState.hits[ball.id] ?? 0) - tick);
+      }
+    }
+  }
   const plugin = state.plugins[ball.roleKey];
   return createBallSnapshot({
     id: ball.id,
@@ -68,7 +77,7 @@ function buildBallSnapshot(ctx, ball) {
       phasedTicks: Math.max(0, ball.phaseUntil - tick),
       chillStacks: ball.chill,
       sparkTicks: ball.spark ? Math.max(0, ball.spark.endTick - tick) : 0,
-      plagueTicks: Math.max(0, ball.plagueTicks ?? 0),
+      plagueTicks,
       grappleTargetId: ball.grappleTargetId ?? null,
       grappledById: ball.grappledById ?? null,
       pushTicks: ball.push ? Math.max(0, ball.push.untilTick - tick) : 0,
@@ -91,7 +100,7 @@ function buildEntityCollections(ctx) {
       const progress = Number.isFinite(span) && span > 0
         ? Math.min(1, Math.max(0, (tick - record.born) / span))
         : 0;
-      return { ...record, progress };
+      return { ...record, progress: record.progress ?? progress };
     });
   }
   return result;
@@ -188,6 +197,7 @@ export class MatchEngine {
           width: command.width,
           height: command.height,
           seats: normalizeSeats(command.seats),
+          seed: command.seed ?? this.#config.seed,
         };
         this.#pendingEvents.length = 0;
         this.#buildState(createRng(this.#config.seed));
@@ -212,6 +222,7 @@ export class MatchEngine {
         break;
       }
       case COMMAND_TYPES.RESET: {
+        this.#config.seed = command.seed ?? this.#config.seed;
         this.#pendingEvents.length = 0;
         this.#buildState(createRng(this.#config.seed));
         break;
@@ -238,6 +249,7 @@ export class MatchEngine {
           this.#ctx.state.tick = plan.initialTick;
         }
         this.#ctx.state.mode = 'running';
+        this.#ctx.emit('round_start', { ballCount: plan.seats.length });
         break;
       }
       case COMMAND_TYPES.STEP: {
@@ -351,7 +363,8 @@ export class MatchEngine {
   static createScenarioEngine(scenarioId, opts = {}) {
     const seed = opts.seed ?? 1;
     const engine = new MatchEngine({ seed, ...opts });
-    engine.dispatch({ type: COMMAND_TYPES.LOAD_SCENARIO, scenarioId, seed });
+    const { events } = engine.dispatch({ type: COMMAND_TYPES.LOAD_SCENARIO, scenarioId, seed });
+    engine.#pendingEvents.push(...events);
     return engine;
   }
 }

@@ -47,16 +47,18 @@ function isScattered(target, bee, tick) {
 /** 工蜂蜇中结算并化为蜂蜜（等价基线蜂刺 + b.honey 转化分支）。 */
 function stingIntoHoney(ctx, ball, bee, target) {
   const tick = ctx.tick;
-  if (isScattered(target, bee, tick)) {
+  const scattered = isScattered(target, bee, tick);
+  if (scattered) {
     // 撞散：无伤害，仅记账（等价基线 cast('撞散')）
     ctx.cast(ball);
   } else {
     const dealt = ctx.hit(ball, target, BEE_STING_DAMAGE, { kind: 'hive_sting' });
     ctx.emit('hive_sting', { beeEid: bee.eid, targetId: target.id, damage: dealt });
   }
-  // 蜂消失（deployable_destroyed entityKind 'bee' 由 destroyEntity 自动发射），
+  // 只有迎面高速撞散触发 deployable_destroyed。
   // 原地留下蜂蜜实体（等价基线 b.honey = true + end 重置为 +300）
-  ctx.destroyEntity(bee);
+  ctx.destroyEntity(bee, { silent: !scattered, destroyerId: target.id });
+  if (!ball.alive) return;
   ctx.spawnEntity('honey', {
     kind: 'honey',
     ownerId: ball.id,
@@ -95,9 +97,10 @@ export const hivePlugin = {
     }
     // ② 工蜂推进（含当 tick 新孵的蜂，等价基线 push 后紧跟 filter 的处理次序）
     for (const bee of beesOf(ctx, ball)) {
-      // 寿命到限：工蜂消散（deployable_destroyed 由 destroyEntity 自动发射）
+      if (!ball.alive) break;
+      // 寿命到限：工蜂静默消散。
       if (tick >= bee.endTick) {
-        ctx.destroyEntity(bee);
+        ctx.destroyEntity(bee, { silent: true });
         continue;
       }
       const target = othersOf(ball, state)
@@ -105,7 +108,7 @@ export const hivePlugin = {
         ?? null;
       // 无存活目标：工蜂直接消散（等价基线 return false）
       if (!target) {
-        ctx.destroyEntity(bee);
+        ctx.destroyEntity(bee, { silent: true });
         continue;
       }
       const angle = Math.atan2(target.y - bee.y, target.x - bee.x);
@@ -137,7 +140,9 @@ export const hivePlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('honey', ball.id);
+  },
   getTelemetry(ball, ctx) {
     return {
       kind: 'hive',

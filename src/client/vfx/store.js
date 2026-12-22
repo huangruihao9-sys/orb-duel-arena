@@ -41,6 +41,7 @@ function accentOf(roleKey) {
 function resolveBlastColor(roleKey, variant) {
   if (variant) {
     const v = String(variant).toLowerCase();
+    if (v === 'red_gold_extract') return BREW_INKS[2];
     if (v.includes('red') || v.includes('burn') || v.includes('explode')) return BREW_INKS[0];
     if (v.includes('blue') || v.includes('freeze') || v.includes('stasis')) return BREW_INKS[1];
     if (v.includes('gold') || v.includes('extract') || v.includes('siphon')) return BREW_INKS[2];
@@ -95,7 +96,6 @@ export class ClientVfxStore {
     this.finishTimer = 0;
     this.viewTime = 0;
     this._lastSnapshotTick = -1;
-    this._lastVampireReserve = new Map();
     this._markPaths = new Map();
     this._seenHeartTraps = new Set();
   }
@@ -124,7 +124,6 @@ export class ClientVfxStore {
     this.deflectSparks.length = 0;
     this.shake = 0;
     this.finishTimer = 0;
-    this._lastVampireReserve.clear();
     this._markPaths.clear();
     this._seenHeartTraps.clear();
   }
@@ -202,13 +201,6 @@ export class ClientVfxStore {
       for (const b of snapshot.balls) ballById.set(b.id, b);
     }
 
-    const contactDamageTicks = new Set();
-    for (const e of events) {
-      if (e?.type === EVENT_TYPES.DAMAGE && e.kind === 'contact') {
-        contactDamageTicks.add(`${e.tick}:${e.targetId}`);
-      }
-    }
-
     const anchorOf = (e, ball) => ({
       id: ball?.id ?? e.targetId ?? e.ballId ?? null,
       x: Number.isFinite(e?.x) ? e.x : (ball?.x ?? 0),
@@ -236,22 +228,15 @@ export class ClientVfxStore {
 
         case EVENT_TYPES.COLLISION_CHIP: {
           this.emitParticles(e.x, e.y, '#ffffff', 5, 0);
-          if (e.damage > 0) {
-            for (const id of [e.aId, e.bId]) {
-              if (!contactDamageTicks.has(`${e.tick}:${id}`)) {
-                const b = ballById.get(id);
-                if (b) this.emitText(b, `−${e.damage}`, '#ffffff', snapshot);
-              }
-            }
-          }
+          // 体碰的实际扣血已由每个目标的 damage 事件给出。无敌时只有偏转。
           break;
         }
 
         case EVENT_TYPES.DAMAGE: {
           const target = ballById.get(e.targetId);
-          const src = e.sourceId != null ? ballById.get(e.sourceId) : null;
           let tint = '#ffffff';
           if (e.kind === 'contact') tint = '#ffffff';
+          else if (e.kind === 'shield_counter') tint = '#ff943a';
           else if (e.kind === 'vampire_drain') tint = '#ff3449';
           else if (e.kind === 'sword_slash' || e.kind === 'sword_wave') tint = '#ffdb39';
           else if (e.sourceRoleKey) tint = accentOf(e.sourceRoleKey);
@@ -272,8 +257,16 @@ export class ClientVfxStore {
           }
           if (e.kind === 'sword_wave') {
             this.emitText(anchor, '剑气', '#ffdb39', snapshot);
-          } else if (e.kind === 'ember_burn') {
-            this.emitText(anchor, '灼烧', accentOf('ember'), snapshot);
+          }
+          break;
+        }
+
+        case EVENT_TYPES.SKILL_HIT: {
+          const src = ballById.get(e.sourceId);
+          const target = ballById.get(e.targetId);
+          if (e.kind === 'ember_burn') {
+            this.emitParticles(e.x, e.y, accentOf('ember'), 12, 1);
+            this.emitText(anchorOf(e, target), '灼烧', accentOf('ember'), snapshot);
           } else if (e.kind === 'dice_steal' && src && target) {
             this.rays.push({
               fromId: src.id,
@@ -293,15 +286,18 @@ export class ClientVfxStore {
         case EVENT_TYPES.HEAL: {
           const ball = ballById.get(e.ballId);
           if (e.amount > 0) {
-            const col =
-              e.sourceKind === 'garden_thorn'
-                ? '#63ed91'
-                : e.sourceKind === 'vampire_drain'
-                  ? '#52efa4'
-                  : '#74ffb5';
+            const reserve = e.sourceKind === 'vampire_bite' || e.sourceKind === 'vampire_reserve';
+            const recovery = e.sourceKind === 'time_rewind';
+            const colors = {
+              garden_thorn: '#63ed91', garden_nectar: '#63ed91',
+              vampire_drain: '#52efa4', vampire_bite: '#ff3449', vampire_reserve: '#ff3449',
+              time_rewind: '#61ffb2',
+            };
+            const col = colors[e.sourceKind] ?? '#74ffb5';
             const anchor = anchorOf(e, ball);
-            this.emitParticles(anchor.x, anchor.y, col, 8, 1);
-            this.emitText(anchor, `+${e.amount}`, col, snapshot);
+            const prefix = reserve ? '血库 ' : recovery ? '回溯 ' : '';
+            this.emitParticles(anchor.x, anchor.y, col, 12, 1);
+            this.emitText(anchor, `${prefix}+${e.amount}`, col, snapshot);
           }
           break;
         }
@@ -394,7 +390,7 @@ export class ClientVfxStore {
           if (e.armorBreak) {
             const target = ballById.get(e.targetId);
             const anchor = target ?? { id: e.targetId, x: e.x, y: e.y };
-            this.emitParticles(anchor.x, anchor.y, '#ffdb39', 10, 1);
+            this.emitParticles(anchor.x, anchor.y, '#ffdb39', 12, 1);
             this.emitText(anchor, '破甲', '#ffdb39', snapshot);
           }
           break;
@@ -413,15 +409,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.VAMPIRE_DRAIN: {
-          const src = ballById.get(e.sourceId);
           this.emitParticles(e.x, e.y, '#ff3449', 8, 1);
-          const prev = this._lastVampireReserve.get(e.sourceId) ?? 0;
-          if (e.reserveBalance > prev) {
-            const saved = e.reserveBalance - prev;
-            const anchor = src ?? { id: e.sourceId, x: e.x, y: e.y };
-            this.emitText(anchor, `血库 +${saved}`, '#ff3449', snapshot);
-          }
-          this._lastVampireReserve.set(e.sourceId, e.reserveBalance);
           break;
         }
 
@@ -462,8 +450,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.GARDEN_BLOOM: {
-          const thorn = snapshot?.entities?.thorns?.find((t) => t.eid === e.eid);
-          if (thorn) this.emitParticles(thorn.x, thorn.y, '#baff73', 10, 1);
+          this.emitParticles(e.x, e.y, '#baff73', 10, 1);
           break;
         }
 
@@ -493,6 +480,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.FROST_FREEZE: {
+          this.trails.delete(e.targetId);
           const target = ballById.get(e.targetId);
           if (target) this.emitParticles(target.x, target.y, '#56caff', 12, 2);
           break;
@@ -517,58 +505,18 @@ export class ClientVfxStore {
         case EVENT_TYPES.LIGHTNING_STRIKE: {
           const src = ballById.get(e.ballId);
           const primary = ballById.get(e.targetId);
-          const seed = e.seed || 1;
-          if (Array.isArray(e.hops) && e.hops.length > 0) {
-            let prev = src;
-            e.hops.forEach((hop, idx) => {
-              if (hop && typeof hop === 'object') {
-                const x1 = hop.fromX ?? hop.x ?? prev?.x;
-                const y1 = hop.fromY ?? hop.y ?? prev?.y;
-                const dstBall = hop.toId != null ? ballById.get(hop.toId) : hop.targetId != null ? ballById.get(hop.targetId) : null;
-                const x2 = hop.toX ?? hop.X ?? dstBall?.x;
-                const y2 = hop.toY ?? hop.Y ?? dstBall?.y;
-                if (Number.isFinite(x1) && Number.isFinite(y1) && Number.isFinite(x2) && Number.isFinite(y2)) {
-                  this.arcs.push({
-                    x: x1,
-                    y: y1,
-                    X: x2,
-                    Y: y2,
-                    hop: hop.hop ?? idx,
-                    seed: seed + idx,
-                    t: 0,
-                    duration: 0.44,
-                  });
-                  prev = { x: x2, y: y2 };
-                }
-              } else if (typeof hop === 'number') {
-                const nextBall = ballById.get(hop);
-                if (prev && nextBall) {
-                  this.arcs.push({
-                    x: prev.x,
-                    y: prev.y,
-                    X: nextBall.x,
-                    Y: nextBall.y,
-                    hop: idx,
-                    seed: seed + idx,
-                    t: 0,
-                    duration: 0.44,
-                  });
-                  prev = nextBall;
-                }
-              }
-            });
-          } else if (src && primary) {
+          // 一次放电只生成一条链，按跳延迟播放。
+          let from = src;
+          const hops = e.hops?.length ? e.hops : [e.targetId];
+          hops.forEach((id, hop) => {
+            const to = ballById.get(id);
+            if (!from || !to) return;
             this.arcs.push({
-              x: src.x,
-              y: src.y,
-              X: primary.x,
-              Y: primary.y,
-              hop: 0,
-              seed,
-              t: 0,
-              duration: 0.44,
+              ownerId: e.ballId, x: from.x, y: from.y, X: to.x, Y: to.y,
+              hop, seed: e.seed, t: 0, duration: 0.36 + hop * 0.07 + 0.08,
             });
-          }
+            from = to;
+          });
           if (primary) {
             this.emitParticles(primary.x, primary.y, '#ffe435', 14, 2);
             this.emitText(primary, '带电', '#ffe435', snapshot);
@@ -586,6 +534,10 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.LIGHTNING_SPARK_DETONATE: {
+          this.arcs.push({
+            ownerId: e.ownerId, x: e.x, y: e.y - 60, X: e.x, Y: e.y,
+            hop: 0, seed: e.tick, t: 0, duration: 0.44,
+          });
           const target = ballById.get(e.ballId);
           const anchor = anchorOf(e, target);
           this.shatters.push({
@@ -652,6 +604,7 @@ export class ClientVfxStore {
 
         case EVENT_TYPES.WIND_WALL_SLAM: {
           this.wallSlams.push({
+            ownerId: e.ownerId,
             x: e.x,
             y: e.y,
             normalX: e.normalX,
@@ -689,7 +642,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.MAGNET_LOCK: {
-          const ball = ballById.get(e.ballId);
+          const ball = ballById.get(e.targetId);
           if (ball) {
             this.emitParticles(ball.x, ball.y, '#b3b9c2', 12, 1);
             this.emitText(ball, '磁锁', '#b3b9c2', snapshot);
@@ -701,15 +654,15 @@ export class ClientVfxStore {
           const target = ballById.get(e.targetId);
           if (target) {
             this.emitParticles(target.x, target.y, '#ffbf38', 10, 1);
-            this._markPaths.set(e.targetId, [[target.x, target.y]]);
+            this._markPaths.set(e.ballId, [[target.x, target.y]]);
           }
           break;
         }
 
         case EVENT_TYPES.TIME_REWIND: {
           const caster = ballById.get(e.ballId);
-          const savedPath = this._markPaths.get(e.targetId);
-          this._markPaths.delete(e.targetId);
+          const savedPath = this._markPaths.get(e.ballId);
+          this._markPaths.delete(e.ballId);
           this.echoes.push({
             ballId: e.ballId,
             targetId: e.targetId,
@@ -858,10 +811,10 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.PLAGUE_MUTATE: {
-          const src = ballById.get(e.sourceId);
-          if (src) {
-            this.emitParticles(src.x, src.y, '#ff805b', 12, 1);
-            this.emitText(src, '变异', accentOf('plague'), snapshot);
+          const target = ballById.get(e.targetId);
+          if (target) {
+            this.emitParticles(target.x, target.y, accentOf('plague'), 12, 1);
+            this.emitText(target, '变异', accentOf('plague'), snapshot);
           }
           break;
         }
@@ -924,6 +877,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.SPLIT_SUCCEED: {
+          this.trails.delete(e.predecessorId);
           const succ = ballById.get(e.successorId) ?? ballById.get(e.predecessorId);
           if (succ) {
             this.emitParticles(succ.x, succ.y, accentOf('split'), 14, 2);
@@ -968,6 +922,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.BREW_THROW: {
+          if (e.mixed) break;
           const caster = ballById.get(e.ballId);
           const ink = BREW_INKS[(e.reagentIndex | 0) % 3] ?? accentOf('brew');
           this.emitParticles(e.x, e.y, ink, 10, 1);
@@ -1081,10 +1036,19 @@ export class ClientVfxStore {
         trail.unshift([ball.x, ball.y]);
         if (trail.length > TRAIL_LENGTH) trail.length = TRAIL_LENGTH;
       }
-      const markPath = this._markPaths.get(ball.id);
-      if (markPath) {
-        markPath.push([ball.x, ball.y]);
-        if (markPath.length > 120) markPath.shift();
+    }
+
+    // 按施法者隔离时印，每六 tick 保留一个点，末点取自传送前的 rewind 事件。
+    const marks = snapshot.entities?.timeMarks ?? [];
+    for (const [ownerId, path] of this._markPaths) {
+      const mark = marks.find((m) => m.ownerId === ownerId);
+      if (!mark) {
+        this._markPaths.delete(ownerId);
+        continue;
+      }
+      if (snapshot.tick > mark.born && mark.left % 6 === 0) {
+        const point = mark.path?.at(-1);
+        if (point) path.push([point.x, point.y]);
       }
     }
 
@@ -1095,6 +1059,7 @@ export class ClientVfxStore {
         activeIds.add(trap.eid);
         if (!this._seenHeartTraps.has(trap.eid)) {
           this._seenHeartTraps.add(trap.eid);
+          this.emitParticles(trap.x, trap.y, '#ff78be', 12, 1);
           this.emitText({ x: trap.x, y: trap.y }, '心结', '#ff78be', snapshot);
         }
       }

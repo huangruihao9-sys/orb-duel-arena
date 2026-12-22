@@ -116,11 +116,11 @@ export const plugin = Object.freeze({
       for (const r of boulders) {
         if (!r || r.ownerId !== ball.id) continue;
         if (r.kind != null && r.kind !== 'rock') continue;
-        const t = Math.max(0, Math.min(1, r.progress ?? 0));
+        const t = Math.max(0, Math.min(1, r.flightProgress ?? r.progress ?? 0));
         if (r.impacted || t >= 1) continue;
 
-        const tx = r.targetX ?? r.X ?? r.x ?? 0;
-        const ty = r.targetY ?? r.Y ?? r.y ?? 0;
+        const tx = r.targetX ?? r.impactX ?? r.X ?? r.x ?? 0;
+        const ty = r.targetY ?? r.impactY ?? r.Y ?? r.y ?? 0;
 
         ctx.save();
         ctx.translate(tx, ty);
@@ -162,12 +162,12 @@ export const plugin = Object.freeze({
         if (!r || r.ownerId !== ball.id) continue;
         if (r.kind != null && r.kind !== 'rock') continue;
 
-        const t = Math.max(0, Math.min(1, r.progress ?? 0));
+        const t = Math.max(0, Math.min(1, r.flightProgress ?? r.progress ?? 0));
         if (!r.impacted && t < 1) {
           const sx = r.startX ?? r.fromX ?? r.x ?? 0;
           const sy = r.startY ?? r.fromY ?? r.y ?? 0;
-          const tx = r.targetX ?? r.X ?? sx;
-          const ty = r.targetY ?? r.Y ?? sy;
+          const tx = r.targetX ?? r.impactX ?? r.X ?? sx;
+          const ty = r.targetY ?? r.impactY ?? r.Y ?? sy;
           const x = Number.isFinite(r.curX) ? r.curX : sx + (tx - sx) * t;
           const y = Number.isFinite(r.curY) ? r.curY : sy + (ty - sy) * t;
           const height = Math.min(145, Math.max(0, y - 40)) * 4 * t * (1 - t);
@@ -180,7 +180,7 @@ export const plugin = Object.freeze({
           const f = Number.isFinite(r.impactProgress)
             ? r.impactProgress
             : (r.afterProgress ?? 0);
-          drawImpactShockwave(ctx, r.targetX ?? r.X ?? r.x ?? 0, r.targetY ?? r.Y ?? r.y ?? 0, f, sprites);
+          drawImpactShockwave(ctx, r.targetX ?? r.impactX ?? r.X ?? r.x ?? 0, r.targetY ?? r.impactY ?? r.Y ?? r.y ?? 0, f, sprites);
         }
       }
     }

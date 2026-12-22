@@ -72,6 +72,11 @@ function createMockElement(tagName, id = '') {
       if (typeof el[`on${ev.type}`] === 'function') el[`on${ev.type}`](ev);
       for (const fn of listeners.get(ev.type) ?? []) fn(ev);
     },
+    replaceChildren: (...nodes) => {
+      el.children.length = 0;
+      el.textContent = nodes.map((node) => typeof node === 'string' ? node : node.textContent).join('');
+      for (const node of nodes) if (typeof node !== 'string') el.appendChild(node);
+    },
     appendChild: (child) => {
       el.children.push(child);
       return child;
@@ -236,6 +241,7 @@ function createMockRoot() {
     exitFullscreen: () => Promise.resolve(),
     body: createMockElement('body'),
     getElementById: (id) => byId.get(id) ?? null,
+    createElementNS: (_ns, tag) => createMockElement(tag),
     createElement: (tag) => {
       const el = createMockElement(tag);
       if (tag === 'canvas') createdPortraitCanvases += 1;
@@ -410,8 +416,8 @@ test('mountApp 完整端到端流程：惰性肖像、HUD、选角、尺寸对�
     assert.equal(app.getSnapshot().mode, 'ready');
     assert.equal(root._getCreatedPortraitCanvases(), 0, 'portraits must NOT render eagerly at startup');
     assert.equal(root.getElementById('hud').className, '');
-    assert.match(root.getElementById('hud').innerHTML, /fighter right/);
-    assert.match(root.getElementById('play').innerHTML, /开始对战/);
+    assert.equal(root.getElementById('hud').children[2].className, 'fighter right');
+    assert.match(root.getElementById('play').textContent, /开始对战/);
 
     // 2. #rules 已渲染全部 25 角色并采用 WCAG AA uiText，背景点击可关闭
     const roleListHtml = root.getElementById('role-list').innerHTML;
@@ -510,7 +516,9 @@ test('mountApp 完整端到端流程：惰性肖像、HUD、选角、尺寸对�
     assert.equal(root.getElementById('options').open, false);
     assert.equal(app.getSnapshot().balls.length, 4);
     assert.equal(root.getElementById('hud').className, 'squad size-4');
-    assert.doesNotMatch(root.getElementById('hud').innerHTML, /fighter right/, 'squad HUD must use unified left alignment');
+    const roster = root.getElementById('hud').children.filter((el) => el.dataset.role);
+    assert.equal(roster.length, 4);
+    assert.ok(roster.every((el) => el.className === 'fighter'), 'squad HUD must use unified left alignment');
     assert.ok(dispatched.some((c) => c.type === COMMAND_TYPES.CONFIGURE && c.seats.length === 4));
 
     // 重置按钮触发 reset + start

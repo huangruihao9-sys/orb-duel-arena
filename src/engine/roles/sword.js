@@ -35,9 +35,13 @@ export function strike(ctx, a, b) {
   const level = tierOf(stacks);
   const damage = attackValue(stacks);
   // 破甲：tier 1（5~9 层）且目标持盾 → 直接削 4 点盾（不经伤害管线，等价基线）
-  if (level === 1 && b.shield > 0) {
-    b.shield = Math.max(0, b.shield - 4);
-  }
+  const shredded = level === 1 ? Math.min(4, b.shield) : 0;
+  ctx.emit('sword_slash', {
+    ballId: a.id, targetId: b.id, x: a.x, y: a.y,
+    angle: Math.atan2(b.y - a.y, b.x - a.x),
+    damage, tier: level, stacks, armorBreak: shredded > 0,
+  });
+  b.shield -= shredded;
   // 剑气：tier 2/3 对主目标周围（不含攻击者与主目标）存活球 AOE（impact 通道）
   if (level >= 2) {
     const radius = level === 3 ? 300 : 160;
@@ -64,9 +68,12 @@ export const swordPlugin = {
     return { stacks: 0 };
   },
   onTick() {},
-  onWallBounce(ball) {
-    ball.roleState.stacks += 1;
-    return ball.roleState.stacks;
+  onWallBounce(ball, _hit, ctx) {
+    const stacks = ++ball.roleState.stacks;
+    if (THRESHOLDS.includes(stacks)) {
+      ctx.emit('sword_tier_up', { ballId: ball.id, tier: tierOf(stacks), stacks });
+    }
+    return stacks;
   },
   onBallCollision(ball, other, ctx) {
     strike(ctx, ball, other);

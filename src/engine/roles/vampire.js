@@ -106,7 +106,7 @@ export const vampirePlugin = {
       kind: 'vampire',
       biting: ball.grappleTargetId != null,
       targetSeconds: Math.max(0, rs.drainTicksLeft) / 120,
-      bonusSeconds: rs.bonusTicks / 120,
+      bonusSeconds: rs.bonusTicks,
       reserve: ball.reserve,
     };
   },

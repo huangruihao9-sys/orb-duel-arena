@@ -16,7 +16,7 @@ import { lightningPlugin, processSparks } from './lightning.js';
 import { charmPlugin, processCharms } from './charm.js';
 import { gravityPlugin } from './gravity.js';
 import { windPlugin, processGusts } from './wind.js';
-import { rockPlugin } from './rock.js';
+import { rockPlugin, advanceBoulders } from './rock.js';
 import { magnetPlugin } from './magnet.js';
 import { timePlugin } from './time.js';
 import { emberPlugin } from './ember.js';
@@ -67,6 +67,7 @@ const GLOBAL_PHASES = [
   { order: 30, run: processDrains },
   { order: 60, run: processFrozen },
   { order: 91, run: processGusts },
+  { order: 101, run: advanceBoulders },
   { order: 250, run: processThreads },
 ].filter((phase) => typeof phase.run === 'function');
 

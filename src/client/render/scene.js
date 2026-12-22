@@ -53,7 +53,7 @@ function resolveTargetAngle(ball, aliveBalls) {
   return target ? Math.atan2(target.y - ball.y, target.x - ball.x) : (ball.facingAngle ?? 0);
 }
 
-function drawClampedOverheadStack(ctx, ball, snapshot, vfx, time, skipDice) {
+function drawClampedOverheadStack(ctx, ball, snapshot, vfx, time) {
   const st = ball.status ?? {};
   const flipDown = ball.y < OVERHEAD_FLIP_Y;
   const dir = flipDown ? 1 : -1;
@@ -98,14 +98,11 @@ function drawClampedOverheadStack(ctx, ball, snapshot, vfx, time, skipDice) {
     ctx.restore();
   }
 
-  // 4. 赌徒掷骰头顶骰子（避免与 dice 插件重复绘制）
-  if (!skipDice) {
-    const roll = vfx?.diceRolls?.get?.(ball.id);
-    if (roll && Number.isFinite(roll.face)) {
-      const y = allocY(28);
-      drawDie(ctx, ball.x, y, roll.face, 16);
-    }
-  }
+  // 4. 赌徒掷骰和状态图标共用翻折及限位逻辑。
+  const roll = vfx?.diceRolls?.get?.(ball.id);
+  const remaining = ball.telemetry?.rollTicksRemaining;
+  const face = roll?.face ?? (remaining > 470 && remaining <= 600 ? ball.telemetry?.face : null);
+  if (face >= 1 && face <= 6) drawDie(ctx, ball.x, allocY(28), face, 16);
 }
 
 export class ArenaRenderer {
@@ -131,7 +128,7 @@ export class ArenaRenderer {
 
     const width = snapshot.width || 1000;
     const height = snapshot.height || 520;
-    const time = vfxStore?.viewTime > 0 ? vfxStore.viewTime : (snapshot.elapsed ?? 0);
+    const time = vfxStore?.viewTime ?? snapshot.elapsed ?? 0;
     const balls = Array.isArray(snapshot.balls) ? snapshot.balls : [];
     const aliveBalls = balls.filter((b) => b.alive && b.hp > 0);
     const ballsById = new Map();
@@ -169,7 +166,9 @@ export class ArenaRenderer {
     }
 
     // ── L1: 地面持续区域与预警标记 ──────────────────────────────────────
-    for (const ball of aliveBalls) {
+    for (const ball of balls) {
+      // 已投出的落岩在施法者阵亡后仍会落地。
+      if ((!ball.alive || ball.hp <= 0) && ball.roleKey !== 'rock') continue;
       const plugin = this.registry?.get?.(ball.roleKey);
       if (plugin?.drawUnderlay) {
         plugin.drawUnderlay(ctx, makeFrame(ball, { layer: 'L1' }));
@@ -237,12 +236,7 @@ export class ArenaRenderer {
       }
     }
     for (const ball of aliveBalls) {
-      const skipDice =
-        ball.roleKey === 'dice' &&
-        ball.telemetry?.face != null &&
-        ball.telemetry?.rollTicksRemaining > 470 &&
-        ball.telemetry?.rollTicksRemaining < 600;
-      drawClampedOverheadStack(ctx, ball, snapshot, vfxStore, time, skipDice);
+      drawClampedOverheadStack(ctx, ball, snapshot, vfxStore, time);
     }
 
     // ── L6: 2.5px 深色描边浮动战斗数字与粒子池 ──────────────────────────
@@ -499,9 +493,10 @@ export class ArenaRenderer {
       for (const sh of vfxStore.shatters) {
         const f = Math.min(1, sh.t / (sh.duration || 0.45));
         if (f >= 1) continue;
+        const anchor = ballsById.get(sh.ballId) ?? sh;
         if (sh.kind === 'frost') {
           ctx.save();
-          ctx.translate(sh.x, sh.y);
+          ctx.translate(anchor.x, anchor.y);
           ctx.globalAlpha = 1 - f;
           for (let k = 0; k < 14; k++) {
             ctx.rotate(Math.PI / 7);
@@ -514,7 +509,7 @@ export class ArenaRenderer {
           ctx.restore();
         } else if (sh.kind === 'charm') {
           ctx.save();
-          ctx.translate(sh.x, sh.y);
+          ctx.translate(anchor.x, anchor.y);
           ctx.globalAlpha = 1 - f;
           ctx.lineWidth = 3;
           ctx.strokeStyle = '#ff95d4';
@@ -529,7 +524,7 @@ export class ArenaRenderer {
           ctx.restore();
         } else if (sh.kind === 'spark') {
           ctx.save();
-          ctx.translate(sh.x, sh.y);
+          ctx.translate(anchor.x, anchor.y);
           ctx.globalAlpha = 1 - f;
           for (let j = 0; j < 14; j++) {
             ctx.rotate(Math.PI / 7);
@@ -558,9 +553,10 @@ export class ArenaRenderer {
     if (Array.isArray(vfxStore.texts) && vfxStore.texts.length > 0) {
       ctx.save();
       for (const t of vfxStore.texts) {
-        if (t.life <= 0 || !t.msg) continue;
+        const content = t.text ?? t.msg;
+        if (t.life <= 0 || !content) continue;
         ctx.globalAlpha = Math.min(1, Math.max(0, t.life * 5));
-        label(ctx, t.msg, t.x, t.y, t.color || '#ffffff', 24, {
+        label(ctx, content, t.x, t.y, t.color || '#ffffff', 24, {
           strokeColor: '#08090d',
           strokeWidth: 2.5,
         });

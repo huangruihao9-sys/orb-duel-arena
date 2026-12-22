@@ -67,12 +67,12 @@ export const plugin = Object.freeze({
       const slot = p.ownerSlotIndex ?? ball.slotIndex ?? 0;
       let age = time;
       if (Number.isFinite(p.age)) age = p.age;
-      else if (Number.isFinite(p.createdTick) && Number.isFinite(snapTick)) {
-        age = Math.max(0, (snapTick - p.createdTick) / TICK_HZ);
+      else if (Number.isFinite(p.born ?? p.createdTick) && Number.isFinite(snapTick)) {
+        age = Math.max(0, (snapTick - (p.born ?? p.createdTick)) / TICK_HZ);
       } else if (Number.isFinite(p.created)) {
         age = Math.max(0, time - p.created);
       }
-      const openRatio = Number.isFinite(p.progress) ? Math.max(0, Math.min(1, p.progress)) : Math.min(1, age * 4);
+      const openRatio = Math.min(1, age * 4);
       const scale = 0.55 + 0.45 * openRatio;
 
       ctx.save();
@@ -120,17 +120,19 @@ export const plugin = Object.freeze({
 
     for (const r of beams) {
       if (!r || r.ownerId !== ball.id) continue;
-      const ax = r.ax ?? r.x1 ?? r.fromX ?? r.a?.x ?? r.x ?? 0;
-      const ay = r.ay ?? r.y1 ?? r.fromY ?? r.a?.y ?? r.y ?? 0;
-      const zx = r.zx ?? r.x2 ?? r.toX ?? r.z?.x ?? r.bx ?? ax;
-      const zy = r.zy ?? r.y2 ?? r.toY ?? r.z?.y ?? r.by ?? ay;
+      const ax = r.ax ?? r.aX ?? r.x1 ?? r.fromX ?? r.a?.x ?? r.x ?? 0;
+      const ay = r.ay ?? r.aY ?? r.y1 ?? r.fromY ?? r.a?.y ?? r.y ?? 0;
+      const zx = r.zx ?? r.zX ?? r.x2 ?? r.toX ?? r.z?.x ?? r.bx ?? ax;
+      const zy = r.zy ?? r.zY ?? r.y2 ?? r.toY ?? r.z?.y ?? r.by ?? ay;
       const dx = zx - ax;
       const dy = zy - ay;
       const len = Math.hypot(dx, dy);
       if (len <= 0.5) continue;
 
       const progress = Number.isFinite(r.progress) ? Math.max(0, Math.min(1, r.progress)) : 0;
-      const left = Number.isFinite(r.left) ? Math.max(0, r.left) : (1 - progress) * BEAM_LIFE;
+      const left = Number.isFinite(r.leftTicks)
+        ? Math.max(0, r.leftTicks / TICK_HZ)
+        : Math.max(0, r.left ?? (1 - progress) * BEAM_LIFE);
 
       ctx.save();
       ctx.translate(ax, ay);

@@ -62,7 +62,7 @@ export const plugin = Object.freeze({
     for (const s of slashes) {
       if (s.ownerId !== undefined && s.ownerId !== ball.id && s.ballId !== ball.id) continue;
       if (s.ballId !== undefined && s.ballId !== ball.id && s.ownerId !== ball.id) continue;
-      const age =
+      const age = s.t != null ? s.t * 120 :
         s.ageTicks != null
           ? s.ageTicks
           : s.startTick != null && snapshot?.tick != null

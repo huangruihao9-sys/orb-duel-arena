@@ -102,7 +102,7 @@ export const plugin = Object.freeze({
         const wx = w.x ?? 0;
         const wy = w.y ?? 0;
         const horizon = Number.isFinite(w.radius) ? w.radius : HORIZON;
-        const collapsing = Boolean(w.collapsed) || w.phase === 'collapse' || Number.isFinite(w.collapseProgress);
+        const collapsing = w.collapsed ?? (w.phase === 'collapse' || w.collapseProgress > 0);
 
         if (collapsing) {
           const f = Number.isFinite(w.collapseProgress)
@@ -112,7 +112,7 @@ export const plugin = Object.freeze({
           continue;
         }
 
-        const t = Math.max(0, Math.min(1, w.progress ?? 0));
+        const t = Math.max(0, Math.min(1, w.activeProgress ?? w.progress ?? 0));
         const k = Math.min(1, t * 7);
         const spin = t * 9;
         const mass = Number.isFinite(w.mass) ? w.mass : 0;

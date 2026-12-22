@@ -3,6 +3,7 @@ import { GameController } from './runtime/controller.js';
 
 export function mountApp({
   root = globalThis.document,
+  seed,
   createEngine,
   listScenarios,
   createScenarioEngine,
@@ -11,6 +12,7 @@ export function mountApp({
   const normalizedFlags = createVisualFlags(visualFlags);
   const controller = new GameController({
     root,
+    seed,
     createEngine,
     listScenarios,
     createScenarioEngine,

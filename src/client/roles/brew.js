@@ -37,11 +37,13 @@ export const plugin = Object.freeze({
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (const tint of BREW_INKS) {
       ctx.rotate(2.094);
       drawFlask(ctx, 0, -34, tint);
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

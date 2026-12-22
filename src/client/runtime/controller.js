@@ -31,9 +31,14 @@ import { bindAppControls } from '../ui/controls.js';
 
 const DEFAULT_SEATS = Object.freeze([{ roleKey: 'sword' }, { roleKey: 'vampire' }]);
 
+function nextBrowserSeed() {
+  return (Math.random() * 0x7fffffff) >>> 0 || 1;
+}
+
 export class GameController {
   constructor({
     root = globalThis.document,
+    seed,
     createEngine,
     listScenarios,
     createScenarioEngine,
@@ -49,6 +54,7 @@ export class GameController {
 
     this.root = root ?? globalThis.document ?? null;
     this.createEngine = createEngine;
+    this.seed = seed;
     this.listScenarios = typeof listScenarios === 'function' ? listScenarios : () => [];
     this.createScenarioEngine =
       typeof createScenarioEngine === 'function' ? createScenarioEngine : null;
@@ -76,6 +82,7 @@ export class GameController {
     this.destroyed = false;
 
     this.engine = this.createEngine({
+      seed: this.seed ?? nextBrowserSeed(),
       width: DEFAULT_ARENA_WIDTH,
       height: DEFAULT_ARENA_HEIGHT,
       seats: DEFAULT_SEATS.map((seat) => ({ ...seat })),
@@ -210,60 +217,25 @@ export class GameController {
 
   dispatch(command) {
     if (!command || typeof command !== 'object') return this.getSnapshot();
-
-    switch (command.type) {
-      case COMMAND_TYPES.CONFIGURE: {
-        this.carry = 0;
-        if (typeof this.engine?.dispatch === 'function' || typeof this.engine?.configure === 'function') {
-          this.#sendToEngine(this.engine, command);
-        } else {
-          this.engine = this.createEngine({
-            width: command.width,
-            height: command.height,
-            seats: command.seats,
-          });
-        }
-        this.mainVfx?.reset?.();
-        this.#drainMainEvents(false);
-        this.#syncMainView(true);
-        break;
-      }
-      case COMMAND_TYPES.RESET: {
-        this.carry = 0;
-        this.#sendToEngine(this.engine, command);
-        this.mainVfx?.reset?.();
-        this.#drainMainEvents(false);
-        this.#syncMainView(true);
-        break;
-      }
-      case COMMAND_TYPES.START: {
-        this.carry = 0;
-        this.audio?.unlock?.();
-        this.#sendToEngine(this.engine, command);
-        this.#drainMainEvents(true);
-        this.#syncMainView(false);
-        break;
-      }
-      case COMMAND_TYPES.PAUSE: {
-        this.carry = 0;
-        this.#sendToEngine(this.engine, command);
-        this.#syncMainView(false);
-        break;
-      }
-      case COMMAND_TYPES.RESUME: {
-        this.carry = 0;
-        this.audio?.unlock?.();
-        this.#sendToEngine(this.engine, command);
-        this.#syncMainView(false);
-        break;
-      }
-      default: {
-        this.#sendToEngine(this.engine, command);
-        this.#drainMainEvents(true);
-        this.#syncMainView(false);
-        break;
-      }
+    if (command.type === COMMAND_TYPES.CONFIGURE || command.type === COMMAND_TYPES.RESET) {
+      command = { ...command, seed: command.seed ?? this.seed ?? nextBrowserSeed() };
     }
+
+    const rebuild = command.type === COMMAND_TYPES.CONFIGURE || command.type === COMMAND_TYPES.RESET;
+    if (command.type !== COMMAND_TYPES.STEP) this.carry = 0;
+    if (command.type === COMMAND_TYPES.START || command.type === COMMAND_TYPES.RESUME) {
+      this.audio?.unlock?.();
+    }
+    let result;
+    if (command.type === COMMAND_TYPES.CONFIGURE && !this.engine?.dispatch && !this.engine?.configure) {
+      const { width, height, seats, seed } = command;
+      this.engine = this.createEngine({ width, height, seats, seed });
+    } else {
+      result = this.#sendToEngine(this.engine, command);
+    }
+    if (rebuild) this.mainVfx?.reset?.();
+    this.#consumeMainEvents(this.#collectEvents(this.engine, result), result?.snapshot ?? this.getSnapshot());
+    this.#syncMainView(rebuild);
 
     return this.getSnapshot();
   }
@@ -346,6 +318,7 @@ export class GameController {
     switch (command.type) {
       case COMMAND_TYPES.CONFIGURE:
         return engine.configure?.({
+          seed: command.seed,
           width: command.width,
           height: command.height,
           seats: command.seats,
@@ -357,7 +330,7 @@ export class GameController {
       case COMMAND_TYPES.RESUME:
         return engine.resume?.();
       case COMMAND_TYPES.RESET:
-        return engine.reset?.();
+        return engine.reset?.({ seed: command.seed });
       case COMMAND_TYPES.STEP:
         return engine.step?.(command.ticks ?? 1);
       case COMMAND_TYPES.LOAD_SCENARIO:
@@ -367,23 +340,14 @@ export class GameController {
     }
   }
 
-  #stepEngine(engine) {
-    const result = engine.step(1);
-    if (typeof engine.drainEvents === 'function') {
-      const drained = engine.drainEvents();
-      if (Array.isArray(drained) && drained.length > 0) return drained;
-    }
-    if (Array.isArray(result)) return result;
-    if (Array.isArray(result?.events)) return result.events;
-    return [];
+  #collectEvents(engine, result) {
+    const returned = Array.isArray(result) ? result : result?.events ?? [];
+    const queued = engine.drainEvents?.() ?? [];
+    return queued.length ? [...returned, ...queued] : returned;
   }
 
-  #drainMainEvents(consume) {
-    if (typeof this.engine?.drainEvents !== 'function') return;
-    const events = this.engine.drainEvents();
-    if (consume && Array.isArray(events) && events.length > 0) {
-      this.#consumeMainEvents(events, this.getSnapshot());
-    }
+  #stepEngine(engine) {
+    return this.#collectEvents(engine, engine.step(1));
   }
 
   #consumeMainEvents(events, snapshot) {
@@ -501,16 +465,13 @@ export class GameController {
     p.engine = engine;
 
     let snap = engine.snapshot();
+    let started;
     if (snap?.mode === 'ready') {
-      this.#sendToEngine(engine, createStartCommand());
-      snap = engine.snapshot();
+      started = this.#sendToEngine(engine, createStartCommand());
+      snap = started?.snapshot ?? engine.snapshot();
     }
-    if (typeof engine.drainEvents === 'function') {
-      const initEvents = engine.drainEvents();
-      if (Array.isArray(initEvents) && initEvents.length > 0) {
-        p.vfxStore?.consume?.(initEvents, snap);
-      }
-    }
+    const initEvents = this.#collectEvents(engine, started);
+    if (initEvents.length) p.vfxStore?.consume?.(initEvents, snap);
 
     p.callbacks?.onStage?.(idx, p.auto, scenario.tip ?? '');
     if (snap) {

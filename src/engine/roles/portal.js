@@ -86,10 +86,10 @@ function warpGates(ball, ctx) {
       ownerId: ball.id,
       aEid: entry.eid,
       zEid: exit.eid,
-      aX: entry.x,
-      aY: entry.y,
-      zX: exit.x,
-      zY: exit.y,
+      ax: entry.x,
+      ay: entry.y,
+      zx: exit.x,
+      zy: exit.y,
       bonus,
       leftTicks: BEAM_LIFE_TICKS,
       hitIds: {},
@@ -134,20 +134,20 @@ function processBeams(ctx) {
       ctx.destroyEntity(beam, { silent: true });
       continue;
     }
-    const dx = beam.zX - beam.aX;
-    const dy = beam.zY - beam.aY;
+    const dx = beam.zx - beam.ax;
+    const dy = beam.zy - beam.ay;
     for (const target of ctx.state.balls) {
       if (!isLiving(target) || target === owner || beam.hitIds[target.id]) continue;
       // 球心到门间线段的投影参数（等价基线 clamp01 点积投影）
       const k = Math.max(
         0,
-        Math.min(1, ((target.x - beam.aX) * dx + (target.y - beam.aY) * dy) / (dx * dx + dy * dy || 1)),
+        Math.min(1, ((target.x - beam.ax) * dx + (target.y - beam.ay) * dy) / (dx * dx + dy * dy || 1)),
       );
-      if ((target.x - beam.aX - dx * k) ** 2 + (target.y - beam.aY - dy * k) ** 2 > BEAM_HIT_RANGE ** 2) {
+      if ((target.x - beam.ax - dx * k) ** 2 + (target.y - beam.ay - dy * k) ** 2 > BEAM_HIT_RANGE ** 2) {
         continue;
       }
       beam.hitIds[target.id] = true;
-      ctx.applyDamage(target, BEAM_DAMAGE + beam.bonus, { source: owner, kind: 'portal_beam' });
+      ctx.applyDamage(target, BEAM_DAMAGE + beam.bonus, { source: owner, reportHit: true, kind: 'portal_beam' });
     }
     beam.leftTicks -= 1;
   }

@@ -34,9 +34,10 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
     const s = Math.sin(6 * t);
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.plague.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.plague.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (let i = 0; i < 10; i++) {
       ctx.rotate(Math.PI / 5);
@@ -44,6 +45,7 @@ export const plugin = Object.freeze({
       circle(ctx, 0, -37, 4 + s, accent);
       circle(ctx, 0, -37, 2, '#274206');
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },
@@ -52,23 +54,12 @@ export const plugin = Object.freeze({
     const { ball, snapshot } = frame;
     if (!ball) return;
     const t = frame.time ?? snapshot?.elapsed ?? 0;
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.plague.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.plague.accent;
     const balls = snapshot?.balls ?? [];
 
-    let targets;
-    if (Array.isArray(ball.roleState?.infectedIds)) {
-      const idSet = new Set(ball.roleState.infectedIds);
-      targets = balls.filter((other) => other.alive && idSet.has(other.id));
-    } else {
-      targets = balls.filter(
-        (other) =>
-          other.alive &&
-          other.id !== ball.id &&
-          other.factionId !== ball.factionId &&
-          (other.status?.plagueTicks ?? 0) > 0,
-      );
-    }
-
+    if (!ball.alive) return;
+    const ids = Object.keys(ball.roleState?.hits ?? {}).map(Number);
+    const targets = balls.filter((other) => other.alive && ids.includes(other.id));
     if (targets.length === 0) return;
     const mutated = (ball.telemetry?.infectedCount ?? targets.length) > 1;
     const sporeColor = mutated ? '#ff805b' : accent;

@@ -277,7 +277,7 @@ function buildAll25BallsSnapshot(mode = 'running') {
   });
 }
 
-function buildAll73ProtocolEvents() {
+function buildAll78ProtocolEvents() {
   const tick = 360;
   const payloads = {
     round_start: { tick, ballCount: 25 },
@@ -301,7 +301,7 @@ function buildAll73ProtocolEvents() {
     portal_resonate: { tick, ballId: 3, eid: 18, bonusDamage: 3 },
     shield_bash: { tick, ballId: 4, targetId: 1, angle: 0.4, cost: 6, damage: 17, x: 300, y: 120 },
     garden_seed: { tick, ballId: 5, eid: 19, x: 240, y: 340 },
-    garden_bloom: { tick, ballId: 5, eid: 19, radius: 77, damage: 12, heal: 3 },
+    garden_bloom: { tick, x: 240, y: 340, ballId: 5, eid: 19, radius: 77, damage: 12, heal: 3 },
     garden_thorn_hit: { tick, ballId: 5, targetId: 1, eid: 19, bloomed: true, damage: 12, heal: 3, x: 240, y: 340 },
     frost_lance: { tick, ballId: 6, eid: 2, x: 250, y: 200 },
     frost_chill: { tick, ballId: 6, targetId: 1, stacks: 2, x: 120, y: 120 },
@@ -309,7 +309,7 @@ function buildAll73ProtocolEvents() {
     frost_shatter: { tick, ballId: 6, targetId: 1, damage: 38, fracturedBonus: true, lowHpBonus: 1 },
     lightning_strike: { tick, ballId: 7, targetId: 1, damage: 14, shieldRatioDamage: 3, hops: [1, 2], seed: 42 },
     lightning_spark_transfer: { tick, fromBallId: 1, toBallId: 2, detonateAtTick: 600 },
-    lightning_spark_detonate: { tick, ballId: 2, damage: 8, wallTriggered: true, x: 200, y: 120 },
+    lightning_spark_detonate: { tick, ownerId: 7, ballId: 2, damage: 8, wallTriggered: true, x: 200, y: 120 },
     charm_cast: { tick, ballId: 8, targetId: 1, durationTicks: 300, speedMultiplier: 1.35 },
     charm_heartbreak: { tick, sourceId: 8, targetId: 1, damage: 22, shieldRatioDamage: 4 },
     charm_trap_trigger: { tick, targetId: 1, eid: 28, durationTicks: 144 },
@@ -332,7 +332,7 @@ function buildAll73ProtocolEvents() {
     dice_roll: { tick, ballId: 17, face: 6, streak: 3 },
     dice_jackpot: { tick, ballId: 17, bonusShield: 15, coinCount: 28, damagePerCoin: 4 },
     plague_infect: { tick, sourceId: 18, targetId: 1, durationTicks: 600, damagePerSecond: 3 },
-    plague_mutate: { tick, sourceId: 18, infectedCount: 2, damagePerSecond: 4 },
+    plague_mutate: { tick, targetId: 2, sourceId: 18, infectedCount: 2, damagePerSecond: 4 },
     tide_wave: { tick, ballId: 19, direction: 1, damage: 9 },
     puppet_link: { tick, ballId: 20, aId: 1, bId: 2, eid: 11, durationTicks: 480, transferRatio: 0.4 },
     puppet_transfer: { tick, sourceId: 20, relayId: 1, targetId: 2, transferredDamage: 6 },
@@ -344,7 +344,7 @@ function buildAll73ProtocolEvents() {
     rage_charge: { tick, ballId: 22, targetId: 1, bonusDamage: 10 },
     rage_slash: { tick, ballId: 22, targetId: 1, x: 200, y: 200, angle: 0.5, damage: 12, heal: 3 },
     rage_undying: { tick, ballId: 22, hpLeft: 1, invulnerableTicks: 360 },
-    brew_throw: { tick, ballId: 23, eid: 14, reagentIndex: 0, x: 420, y: 410 },
+    brew_throw: { tick, mixed: false, ballId: 23, eid: 14, reagentIndex: 0, x: 420, y: 410 },
     brew_mix: { tick, ballId: 23, aEid: 24, bEid: 14, mixKind: 'red_blue', x: 420, y: 410 },
     builder_wall_place: { tick, ballId: 24, eid: 20, wallCount: 3 },
     builder_wall_shatter: { tick, ballId: 24, eid: 20, splashDamage: 10, x: 740, y: 280 },
@@ -352,6 +352,11 @@ function buildAll73ProtocolEvents() {
     ghost_phase: { tick, ballId: 25, durationTicks: 300 },
     ghost_wisp: { tick, ballId: 25, targetId: 1, damage: 13 },
     wind_wall_slam: { tick, ballId: 1, ownerId: 10, x: 28, y: 200, normalX: 1, normalY: 0, damage: 9, isPrimary: true },
+    magnet_turnaround: { tick, ballId: 12, eid: 20 },
+    magnet_catch: { tick, ballId: 12, eid: 20 },
+    time_tick: { tick, ballId: 13, remainingTicks: 60 },
+    dice_volley: { tick, ballId: 17, round: 1 },
+    skill_hit: { tick, sourceId: 1, targetId: 2, kind: 'portal_beam', x: 200, y: 120 },
     area_blast: { tick, ownerId: 23, roleKey: 'brew', x: 420, y: 410, radius: 145, variant: 'red_blue', durationTicks: 48, impactPower: 4 },
   };
 
@@ -364,9 +369,9 @@ function buildAll73ProtocolEvents() {
   });
 }
 
-test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 73 协议事件且不修改输入', () => {
+test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 78 协议事件且不修改输入', () => {
   const snapshot = deepFreeze(buildAll25BallsSnapshot('running'));
-  const events = Object.freeze(buildAll73ProtocolEvents());
+  const events = Object.freeze(buildAll78ProtocolEvents());
 
   const { MockAudioContext, started } = createMockAudioContext();
   const prevAudio = globalThis.AudioContext;
@@ -407,7 +412,7 @@ test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 73 协议�
     audio.consume([bounceEv, bounceEv, bounceEv], snapshot);
     assert.equal(started.length, voicesBefore, 'duplicate bounce within 40ms should be throttled');
 
-    // VFX 与 Feedback 消费全部 73 事件
+    // VFX 与 Feedback 消费全部 78 事件
     vfx.recordSnapshot(snapshot);
     vfx.consume(events, snapshot);
     feedback.consume(events, snapshot);
@@ -472,7 +477,7 @@ test('ArenaRenderer 8 层渲染覆盖 25 角色与 18 类实体，零 DOM 访问
 
     const vfx = new ClientVfxStore({ seed: 99, visualFlags: flags });
     const snapshot = deepFreeze(buildAll25BallsSnapshot('running'));
-    const events = buildAll73ProtocolEvents();
+    const events = buildAll78ProtocolEvents();
     vfx.recordSnapshot(snapshot);
     vfx.consume(events, snapshot);
     vfx.addShake(5);

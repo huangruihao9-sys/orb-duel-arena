@@ -4,7 +4,7 @@
 // - 全部 25 角色 × 全部 89 场景推进零异常、零 NaN/undefined（严格 ctx 拦截任何流入
 //   绘制调用的非有限数或坏字符串，HUD/Demo 徽章文本逐帧扫描）；
 // - 全部 18 类实体集合至少非空出现一次并被渲染管线干净消费（字段名对齐回归）；
-// - 全部 73 种协议事件注入 VFX/音频/震屏三大消费者零异常；
+// - 全部 78 种协议事件注入 VFX/音频/震屏三大消费者零异常；
 // - 选角预览引擎与主对局完全隔离（主局暂停、预览推进、关闭恢复、零污染）；
 // - 浏览器环境（document+#arena）自动挂载，Node 环境导入无副作用。
 import test from 'node:test';
@@ -201,6 +201,11 @@ function createMockElement(tagName, id = '', hooks = {}) {
       if (typeof el[`on${ev.type}`] === 'function') el[`on${ev.type}`](ev);
       for (const fn of listeners.get(ev.type) ?? []) fn(ev);
     },
+    replaceChildren: (...nodes) => {
+      el.children.length = 0;
+      el.textContent = nodes.map((node) => typeof node === 'string' ? node : node.textContent).join('');
+      for (const node of nodes) if (typeof node !== 'string') el.appendChild(node);
+    },
     appendChild: (child) => {
       el.children.push(child);
       if (child?.id && hooks.register) hooks.register(child.id, child);
@@ -338,6 +343,7 @@ function createMockRoot(ctxFactory) {
     fullscreenEnabled: false,
     body: createMockElement('body', '', hook),
     getElementById: (id) => byId.get(id) ?? null,
+    createElementNS: (_ns, tag) => createMockElement(tag),
     createElement: (tag) => {
       const el = createMockElement(tag, '', hook);
       if (tag === 'canvas') el._ctx = ctxFactory('created canvas');
@@ -512,9 +518,9 @@ function createCollectionTracker() {
   };
 }
 
-// ── ① 全部 73 种事件 × 三大消费者（合成事件全量注入） ─────────────────
+// ── ① 全部 78 种事件 × 三大消费者（合成事件全量注入） ─────────────────
 
-test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（73 类全覆盖）', () => {
+test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（78 类全覆盖）', () => {
   const harness = createComponentHarness('synthetic-events');
   const vfx = new ClientVfxStore({ visualFlags: DEFAULT_VISUAL_FLAGS });
   const audio = new AudioConsumer({ registry: RoleVisualRegistry });
@@ -548,8 +554,8 @@ test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（73 �
     assert.doesNotThrow(() => feedback.consume(events, snapshot), `FeedbackConsumer failed on ${type}`);
     count += 1;
   }
-  assert.equal(count, 73);
-  assert.equal(Object.values(EVENT_TYPES).length, 73);
+  assert.equal(count, 78);
+  assert.equal(Object.values(EVENT_TYPES).length, 78);
 });
 
 // ── ② 89 场景 × 真实组件端到端 ───────────────────────────────────────
@@ -591,9 +597,12 @@ test('boot() 真实引擎端到端：25 角色两两配置与 8 球混战全程�
   try {
     app = boot(root);
     assert.equal(app.getSnapshot().mode, 'ready');
-    assert.match(root.getElementById('play').innerHTML, /开始对战/);
-    assert.match(root.getElementById('hud').innerHTML, /剑客/);
-    assert.match(root.getElementById('hud').innerHTML, /吸血鬼/);
+    assert.match(root.getElementById('play').textContent, /开始对战/);
+    const fighters = root.getElementById('hud').children.filter((el) => el.dataset.role);
+    assert.equal(fighters[0].children[0].children[0].textContent, '剑客');
+    assert.equal(fighters[1].children[0].children[0].textContent, '吸血鬼');
+    assert.equal(root.getElementById('s0').children[0].textContent, '1');
+    assert.equal(root.getElementById('s1').children[0].textContent, '3 秒');
     assertNoBadText(root, 'boot 初始 HUD');
 
     // 规则弹窗：真实 RulesView 填充 25 角色说明

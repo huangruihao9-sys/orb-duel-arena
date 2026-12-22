@@ -36,12 +36,12 @@ export function fly(ctx) {
       shards.splice(i, 1);
       continue;
     }
-    // 灵火/飞胞：每 pass 追踪距投射物最近的存活球（基线 nearest(s.p)：无阵营过滤，含友军）
+    // 灵火/飞胞：每 pass 追踪距主人最近的存活球（基线 nearest(s.p)：无阵营过滤，含友军）
     if (shard.kind === 'wisp' || shard.kind === 'cell') {
       let target = null;
       let best = Infinity;
       for (const candidate of othersOf(owner, state)) {
-        const d = Math.hypot(candidate.x - shard.x, candidate.y - shard.y);
+        const d = Math.hypot(candidate.x - owner.x, candidate.y - owner.y);
         if (d < best) {
           best = d;
           target = candidate;

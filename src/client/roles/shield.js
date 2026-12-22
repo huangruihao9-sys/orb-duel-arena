@@ -1,22 +1,10 @@
 import { ROLE_PALETTE } from '../design/palette.js';
 import { TAU, poly } from '../render/primitives.js';
 import { drawOrbHp, drawOrbShell } from '../render/orb-base.js';
-import { TICK_HZ } from '../../config/constants.js';
 import { SHIELD_MAX } from '../../config/balance.js';
 
 const ROLE_KEY = 'shield';
 const ORANGE = '#ff943a';
-
-function findLatestTimed(list, ballId, maxAge) {
-  if (!Array.isArray(list)) return null;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const item = list[i];
-    if (!item || (item.ballId ?? item.ownerId ?? item.targetId) !== ballId) continue;
-    const t = item.t ?? item.age ?? 0;
-    if (t >= 0 && t < (item.duration ?? maxAge)) return item;
-  }
-  return null;
-}
 
 export const plugin = Object.freeze({
   roleKey: ROLE_KEY,
@@ -45,8 +33,6 @@ export const plugin = Object.freeze({
 
   drawBody(ctx, frame) {
     const ball = frame?.ball ?? {};
-    const time = Number.isFinite(frame?.time) ? frame.time : (frame?.snapshot?.elapsed ?? 0);
-    const snapTick = frame?.snapshot?.tick;
     const angle = Number.isFinite(frame?.angle) ? frame.angle : (ball.facingAngle ?? 0);
     const vfx = frame?.vfx;
     const sprites = frame?.sprites;
@@ -57,22 +43,10 @@ export const plugin = Object.freeze({
     const shieldVal = Number.isFinite(ball.shield) ? ball.shield : (ball.telemetry?.shield ?? 0);
     const q = Math.max(0, Math.min(1, shieldVal / SHIELD_MAX));
 
-    let pulse = 0;
-    if (Number.isFinite(ball.roleState?.guardTick) && Number.isFinite(snapTick)) {
-      pulse = Math.max(0, 1 - (snapTick - ball.roleState.guardTick) / (0.25 * TICK_HZ));
-    } else if (Number.isFinite(ball.roleState?.guardAt)) {
-      pulse = Math.max(0, 1 - (time - ball.roleState.guardAt) / 0.25);
-    }
-
-    let blockFlash = false;
-    const blockVfx = findLatestTimed(vfx?.shieldBlocks, ball.id, 0.12);
-    if (blockVfx) {
-      blockFlash = true;
-    } else if (Number.isFinite(ball.roleState?.blockTick) && Number.isFinite(snapTick)) {
-      blockFlash = (snapTick - ball.roleState.blockTick) / TICK_HZ < 0.12;
-    } else if (Number.isFinite(ball.roleState?.blockAt)) {
-      blockFlash = time - ball.roleState.blockAt < 0.12;
-    }
+    const state = vfx?.getShieldState?.(ball.id);
+    const now = vfx?.viewTime ?? frame.time ?? 0;
+    const pulse = Math.max(0, 1 - (now - (state?.guardAt ?? -5)) / 0.25);
+    const blockFlash = now - (state?.blockAt ?? -5) < 0.12;
 
     if (q > 0) {
       ctx.save();
@@ -100,20 +74,8 @@ export const plugin = Object.freeze({
       ctx.restore();
     }
 
-    let bashP = 1;
-    let bashDir = angle;
-    const bashVfx = findLatestTimed(vfx?.bashes, ball.id, 0.26);
-    if (bashVfx) {
-      bashP = Math.max(0, Math.min(1, (bashVfx.t ?? bashVfx.age ?? 0) / (bashVfx.duration ?? 0.26)));
-      if (Number.isFinite(bashVfx.angle)) bashDir = bashVfx.angle;
-    } else if (Number.isFinite(ball.roleState?.bashTick) && Number.isFinite(snapTick)) {
-      bashP = (snapTick - ball.roleState.bashTick) / (0.26 * TICK_HZ);
-      if (Number.isFinite(ball.roleState?.bashDir)) bashDir = ball.roleState.bashDir;
-    } else if (Number.isFinite(ball.roleState?.bashAt)) {
-      bashP = (time - ball.roleState.bashAt) / 0.26;
-      if (Number.isFinite(ball.roleState?.bashDir)) bashDir = ball.roleState.bashDir;
-    }
-
+    const bashP = (now - (state?.bashAt ?? -5)) / 0.26;
+    const bashDir = state?.bashDir ?? angle;
     ctx.save();
     ctx.rotate(bashP >= 0 && bashP < 1 ? bashDir : angle);
     ctx.translate(24 + (bashP >= 0 && bashP < 1 ? Math.sin(bashP * Math.PI) * 15 : 0), 0);
@@ -132,13 +94,14 @@ export const plugin = Object.freeze({
       if (!s || s.kind !== 'shield') continue;
       const owner = s.ballId ?? s.ownerId ?? s.targetId;
       if (owner != null && owner !== ball.id) continue;
-      const t = s.t ?? s.age ?? 0;
+      const state = frame.vfx.getShieldState?.(ball.id);
+      const t = state ? frame.vfx.viewTime - state.breakAt : s.t ?? s.age ?? 0;
       const duration = s.duration ?? 0.42;
       const broken = t / duration;
       if (broken < 0 || broken >= 1) continue;
 
-      const sx = s.x ?? ball.x ?? 0;
-      const sy = s.y ?? ball.y ?? 0;
+      const sx = ball.x ?? s.x ?? 0;
+      const sy = ball.y ?? s.y ?? 0;
 
       ctx.save();
       ctx.translate(sx, sy);

@@ -63,7 +63,10 @@ export function bindAppControls({
 
   if (playBtn) playBtn.onclick = () => onTogglePlay?.();
   if (arenaEl) arenaEl.onclick = () => onTogglePlay?.();
-  if (resetBtn) resetBtn.onclick = () => onReset?.();
+  if (resetBtn) resetBtn.onclick = () => {
+    onReset?.();
+    resetBtn.blur?.();
+  };
   if (settingsBtn) settingsBtn.onclick = () => onOpenSettings?.();
   if (helpBtn) helpBtn.onclick = () => onOpenRules?.();
 
@@ -84,6 +87,7 @@ export function bindAppControls({
       const matched = PLAYBACK_RATES.includes(parsed) ? parsed : PLAYBACK_RATES[idx] ?? 1;
       syncRate(matched);
       onRateChange?.(matched);
+      btn.blur?.();
     };
   });
   syncRate(initialRate);
@@ -99,6 +103,7 @@ export function bindAppControls({
     soundBtn.onclick = () => {
       const enabled = onToggleSound?.();
       if (enabled !== undefined) syncSound(enabled);
+      soundBtn.blur?.();
     };
   }
   syncSound(initialSoundEnabled);
@@ -109,6 +114,7 @@ export function bindAppControls({
 
   if (fullBtn) {
     fullBtn.onclick = () => {
+      fullBtn.blur?.();
       try {
         if (root?.fullscreenElement) {
           if (typeof root.exitFullscreen === 'function') {

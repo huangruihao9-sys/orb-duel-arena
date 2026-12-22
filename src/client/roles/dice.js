@@ -39,6 +39,7 @@ export const plugin = Object.freeze({
     const face = frame.ball?.telemetry?.face || 5;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (const col of WHEEL_COLORS) {
       ctx.rotate(Math.PI / 3);
@@ -48,7 +49,7 @@ export const plugin = Object.freeze({
       ctx.arc(0, 0, 30, 0, 1.05);
       ctx.stroke();
     }
-    ctx.rotate(-t);
+    ctx.restore();
     drawDie(ctx, 0, -32, face);
     drawOrbHp(ctx, frame);
     ctx.restore();
@@ -60,7 +61,7 @@ export const plugin = Object.freeze({
     const boulders = snapshot?.entities?.boulders ?? [];
     for (const b of boulders) {
       if (b.ownerId !== ball.id) continue;
-      if (b.kind != null && b.kind !== 'dice') continue;
+      if (b.kind != null && b.kind !== 'dice' && b.kind !== 'bomb') continue;
       ring(ctx, b.x, b.y, b.radius ?? 95, '#ff7adb77', 2);
     }
   },
@@ -73,7 +74,7 @@ export const plugin = Object.freeze({
     const boulders = snapshot?.entities?.boulders ?? [];
     for (const b of boulders) {
       if (b.ownerId !== ball.id) continue;
-      if (b.kind != null && b.kind !== 'dice') continue;
+      if (b.kind != null && b.kind !== 'dice' && b.kind !== 'bomb') continue;
       let lift;
       if (b.remainingTicks != null) {
         lift = Math.min(100, Math.max(0, b.remainingTicks) * 1.8);
@@ -112,16 +113,6 @@ export const plugin = Object.freeze({
         }
         ctx.restore();
       }
-    }
-  },
-
-  drawOverlay(ctx, frame) {
-    const { ball } = frame;
-    if (!ball?.alive) return;
-    const face = ball.telemetry?.face;
-    const rem = ball.telemetry?.rollTicksRemaining;
-    if (face != null && rem != null && rem > 470 && rem < 600) {
-      drawDie(ctx, ball.x, ball.y - 53, face, 16);
     }
   },
 });

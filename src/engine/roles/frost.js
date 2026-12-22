@@ -109,6 +109,7 @@ function applyChill(ctx, mage, target) {
   target.trail = [];
   // 冻结球正在咬人 → 释放（等价基线 if (b.target) release(b)）
   if (target.grappleTargetId != null) ctx.releaseGrapple(target);
+  ctx.emit('trail_reset', { ballId: target.id, reason: 'freeze' });
   ctx.emit('frost_freeze', {
     ballId: mage.id,
     targetId: target.id,
@@ -137,8 +138,10 @@ function processLances(ctx) {
     const dy = target.y - shard.y;
     const d = Math.hypot(dx, dy);
     if (d > LANCE_HIT_RANGE) {
-      shard.x += (dx * LANCE_STEP_PER_TICK) / d;
-      shard.y += (dy * LANCE_STEP_PER_TICK) / d;
+      shard.vx = (dx * LANCE_STEP_PER_TICK) / d;
+      shard.vy = (dy * LANCE_STEP_PER_TICK) / d;
+      shard.x += shard.vx;
+      shard.y += shard.vy;
       continue;
     }
     ctx.destroyEntity(shard, { silent: true });

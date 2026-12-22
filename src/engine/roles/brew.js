@@ -26,6 +26,7 @@ const FREEZE_RADIUS = 133;
 const FREEZE_DAMAGE = 7;
 const STASIS_RADIUS = 161;
 const STASIS_TICKS = 132;
+const EXTRACT_RING_RADIUS = 133;
 const EXTRACT_RADIUS = 161;
 const EXTRACT_DAMAGE = 6;
 
@@ -130,6 +131,7 @@ export const brewPlugin = {
       const splashY = target.y;
       ctx.cast(ball);
       ctx.emit('brew_throw', {
+        mixed: Boolean(prev),
         ballId: ball.id,
         eid: bottleEid,
         reagentIndex: type,
@@ -137,7 +139,9 @@ export const brewPlugin = {
         y: splashY,
       });
       // 溅射（等价基线 blast(p, t, 55, 4)，无论是否混色都结算）
-      ctx.blast(ball, target, SPLASH_RADIUS, SPLASH_DAMAGE, { kind: 'brew_splash' });
+      ctx.blast(ball, target, SPLASH_RADIUS, SPLASH_DAMAGE, {
+        kind: 'brew_splash', variant: ['red', 'blue', 'gold'][type],
+      });
       if (!prev) {
         // 无同色药池：落点留池（等价基线 k.units.push）
         ctx.spawnEntity('potions', {
@@ -162,13 +166,14 @@ export const brewPlugin = {
         });
         if (mix === 6) {
           // 蓝金「冰封」：133 半径 7 伤 + 161 内敌人定身 132 tick
-          ctx.blast(ball, target, FREEZE_RADIUS, FREEZE_DAMAGE, { kind: 'brew_mix' });
+          ctx.blast(ball, target, FREEZE_RADIUS, FREEZE_DAMAGE, { kind: 'brew_mix', variant: 'blue_gold_freeze' });
           for (const enemy of enemiesOf(ball, ctx.state)) {
             if (Math.hypot(splashX - enemy.x, splashY - enemy.y) < STASIS_RADIUS) {
               enemy.stasisUntil = tick + STASIS_TICKS;
             }
           }
         } else if (mix === 5) {
+          ctx.emitBlast(ball, target, EXTRACT_RING_RADIUS, 'red_gold_extract', 0);
           // 红金「萃取」：161 内 6 伤，实际伤害回血（等价基线 restore(p, hit(p, b, 6))）
           for (const enemy of enemiesOf(ball, ctx.state)) {
             if (Math.hypot(splashX - enemy.x, splashY - enemy.y) < EXTRACT_RADIUS) {
@@ -177,7 +182,9 @@ export const brewPlugin = {
           }
         } else {
           // 红蓝「爆燃」：145 半径 10 伤
-          ctx.blast(ball, target, DETONATE_RADIUS, DETONATE_DAMAGE, { kind: 'brew_mix' });
+          ctx.blast(ball, target, DETONATE_RADIUS, DETONATE_DAMAGE, {
+            kind: 'brew_mix', variant: 'red_blue_explode',
+          });
         }
       }
     } else {
@@ -192,10 +199,8 @@ export const brewPlugin = {
   onBeforeDamage() {},
   onAfterDamage() {},
   onEliminated(ball, ctx) {
-    // 清理空中药瓶（纯展示投影；基线遗留 kit 数据不参与任何结算）
-    if (ball.roleState.bottleEid != null) {
-      takeBottle(ctx, ball.roleState);
-    }
+    takeBottle(ctx, ball.roleState);
+    ctx.clearOwned('potions', ball.id);
   },
   getTelemetry(ball, ctx) {
     const rs = ball.roleState;

@@ -28,11 +28,13 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     for (let i = 0; i < 6; i++) {
       ctx.rotate(Math.PI / 3);
       poly(ctx, '#cbfaff', -7, -28, 0, -45, 7, -28);
       poly(ctx, '#73b1eb', 0, -29, 0, -45, 7, -28);
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },
@@ -42,7 +44,7 @@ export const plugin = Object.freeze({
     if (!ball) return;
 
     if (layer === 'L3a') {
-      const accent = frame.palette?.accent ?? ROLE_PALETTE.mirror.accent;
+      const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.mirror.accent;
       const mirrors = snapshot?.entities?.mirrors ?? [];
       for (const m of mirrors) {
         if (m.ownerId !== ball.id) continue;

@@ -2,35 +2,27 @@
 // 等价基线 src/skills/expansion/plague.js：冷却 720 tick 感染最近球（600 tick 侵蚀，
 // 剩余每 120 tick 掉 3 伤、双人变异 4 伤）；任意瘟疫球的感染者与其他球接触时
 // 传播感染（第三方传播，等价基线 onContact）。感染表为施法者 roleState.hits
-//（plain object），被感染者 plagueTicks 镜像由本插件同步。
+//（plain object），快照汇总存活来源的 plagueTicks。
 // 契约 helper：模块级导出 infect 与 processContactSpread（碰撞管线调用）。
 const INFECTION_TICKS = 600;
 const SPREAD_COOLDOWN_TICKS = 720;
 const TICK_DAMAGE_SINGLE = 3;
 const TICK_DAMAGE_MUTATED = 4;
 
-/** 感染登记（等价基线 infect(p, t)）：目标存活且未感染时写入感染表并镜像 plagueTicks。 */
+/** 感染登记（等价基线 infect(p, t)）：目标存活且未感染时写入感染表。 */
 export function infect(ctx, p, t) {
   if (!t || t === p || p.roleState.hits[t.id] != null) return;
   const tick = ctx.tick;
   p.roleState.hits[t.id] = tick + INFECTION_TICKS;
-  t.plagueTicks = INFECTION_TICKS;
   const count = Object.keys(p.roleState.hits).length;
   const damagePerSecond = count > 1 ? TICK_DAMAGE_MUTATED : TICK_DAMAGE_SINGLE;
   p.roleState.lastAt = tick;
-  ctx.emit('plague_infect', {
-    sourceId: p.id,
-    targetId: t.id,
-    durationTicks: INFECTION_TICKS,
-    damagePerSecond,
-  });
-  // 变异：第二名感染者触发（等价基线 hits.size === 2）
+  // 与基线一致，仅第二名感染者触发变异；同一目标只播放一次施法。
+  const hit = { sourceId: p.id, targetId: t.id, damagePerSecond };
   if (count === 2) {
-    ctx.emit('plague_mutate', {
-      sourceId: p.id,
-      infectedCount: count,
-      damagePerSecond,
-    });
+    ctx.emit('plague_mutate', { ...hit, infectedCount: count });
+  } else {
+    ctx.emit('plague_infect', { ...hit, durationTicks: INFECTION_TICKS });
   }
 }
 
@@ -72,17 +64,14 @@ export const plaguePlugin = {
       const target = ctx.ballById(targetId);
       if (!target || !target.alive || target.hp <= 0) {
         delete rs.hits[idKey];
-        if (target) target.plagueTicks = 0;
         continue;
       }
       const remaining = end - tick;
-      target.plagueTicks = Math.max(0, remaining);
       if (remaining % 120 === 0 && remaining < INFECTION_TICKS) {
         ctx.hit(ball, target, count > 1 ? TICK_DAMAGE_MUTATED : TICK_DAMAGE_SINGLE, { kind: 'plague_tick' });
       }
       if (remaining <= 0) {
         delete rs.hits[idKey];
-        target.plagueTicks = 0;
       }
     }
   },
@@ -92,7 +81,9 @@ export const plaguePlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball) {
+    ball.roleState.hits = {};
+  },
   getTelemetry(ball) {
     const rs = ball.roleState;
     return {
