@@ -1,35 +1,26 @@
-import { renderPreview } from './render/preview.js';
-import { dt, game } from './core/state.js';
-import { draw } from './render/scene.js';
-import { hudKey, start, state, update } from './ui/hud.js';
-import { step } from './core/step.js';
-import { bindControls } from './ui/controls.js';
+// 组合根（阶段 2.2 集成）：全仓库唯一同时感知引擎与客户端的装配点。
+// 职责仅限三件事——构造真实引擎工厂、注入场景目录、挂载客户端应用；
+// 任何对局逻辑、渲染细节或 DOM 结构都不得出现在这里。
+import { MatchEngine } from './engine/MatchEngine.js';
+import { listScenarios } from './engine/scenarios/index.js';
+import { mountApp } from './client/app.js';
 
-bindControls();
-start();
-requestAnimationFrame(frame);
-let last = 0,
-  carry = 0,
-  prev = '';
-function frame(now) {
-  let delta = Math.min(0.08, (now - last) / 1000) * game.rate;
-  last = now;
-  if (!document.querySelector('dialog[open]')) {
-    if (game.mode === 1) {
-      carry += delta;
-      while (carry >= dt && game.mode === 1) {
-        step();
-        if (game.mode === 3) state(3);
-        carry -= dt;
-      }
-    }
-    let key = hudKey();
-    if (key !== prev) {
-      update();
-      prev = key;
-    }
-    draw(game.mode === 1 || game.mode === 3 ? delta : 0);
-  }
-  if (document.getElementById('options').open) renderPreview(now);
-  requestAnimationFrame(frame);
+/**
+ * 组合真实引擎与真实客户端，返回应用句柄（供测试断言与手动卸载）。
+ * @param {Document|null} [root] DOM 根；缺省回落到 globalThis.document。
+ */
+export function boot(root) {
+  return mountApp({
+    root,
+    createEngine: (options) => new MatchEngine(options),
+    listScenarios,
+    createScenarioEngine: (scenarioId, options) =>
+      MatchEngine.createScenarioEngine(scenarioId, options),
+  });
+}
+
+// 浏览器环境自动挂载：页面存在 #arena 画布时立即启动；
+// Node 测试环境没有 document，导入本模块不会产生副作用。
+if (globalThis.document?.getElementById?.('arena')) {
+  boot(globalThis.document);
 }

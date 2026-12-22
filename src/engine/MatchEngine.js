@@ -15,6 +15,7 @@ import {
   MATCH_MODES,
   MAX_SEATS,
   MIN_SEATS,
+  PREVIEW_ARENA_HEIGHT,
   TICK_HZ,
 } from '../config/constants.js';
 import { COMMAND_TYPES, validateCommand } from '../protocol/commands.js';
@@ -132,13 +133,18 @@ export class MatchEngine {
   }
 
   #assertArena(width, height) {
+    // 高度下限放宽到 PREVIEW_ARENA_HEIGHT：场景系统（loadScenario → buildScenarioPlan）
+    // 的预览场地 600×220 是引擎自身的合法输入；ARENA_SIZE_MIN 只是选角界面 UI
+    // range 输入的下限（picker.js clamp 用），不能当作引擎护栏复用。
+    const minHeight = Math.min(ARENA_SIZE_MIN, PREVIEW_ARENA_HEIGHT);
+    const minHeightByLabel = { width: ARENA_SIZE_MIN, height: minHeight };
     for (const [label, value] of [['width', width], ['height', height]]) {
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         throw new TypeError(`MatchEngine ${label} must be a finite number`);
       }
-      if (value < ARENA_SIZE_MIN || value > ARENA_SIZE_MAX || value % 10 !== 0) {
+      if (value < minHeightByLabel[label] || value > ARENA_SIZE_MAX || value % 10 !== 0) {
         throw new TypeError(
-          `MatchEngine ${label} must be within ${ARENA_SIZE_MIN}..${ARENA_SIZE_MAX} in steps of 10, got ${value}`,
+          `MatchEngine ${label} must be within ${minHeightByLabel[label]}..${ARENA_SIZE_MAX} in steps of 10, got ${value}`,
         );
       }
     }
