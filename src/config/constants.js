@@ -41,8 +41,8 @@ export const MIN_SEATS = 2;
 /** 最多上场座位数（原版 picker.js 的 seatLimit = 8）。 */
 export const MAX_SEATS = 8;
 
-/** 播放倍速档位（原版 index.html #rates 三个按钮：0.5× / 1× / 2×）。 */
-export const PLAYBACK_RATES = [0.5, 1, 2];
+/** 播放倍速档位（原版 index.html #rates 三个按钮：0.5× / 1× / 2×），冻结防篡改。 */
+export const PLAYBACK_RATES = Object.freeze([0.5, 1, 2]);
 
 /** 默认场地逻辑宽度（原版 state.js createGame 的 W）。 */
 export const DEFAULT_ARENA_WIDTH = 1000;
@@ -73,11 +73,16 @@ export const FRAME_DELTA_MAX_SEC = 0.08;
  * 0 = ready（准备就绪）、1 = running（对战中）、2 = paused（已暂停）、3 = ended（已结束）。
  * 原版数字模式见 ui/hud.js 的状态文案数组与 main.js 的 mode 判断。
  */
-export const MATCH_MODES = ['ready', 'running', 'paused', 'ended'];
+export const MATCH_MODES = Object.freeze(['ready', 'running', 'paused', 'ended']);
 
 /**
- * 球体附身状态的通用枚举值。快照中 status 一律使用数值 tick/计数，
- * 不再使用原版分散的布尔/时间戳混合表示。
+ * 球体附身状态的通用字段名单（frozen）。快照中 status 一律使用数值 tick/计数，
+ * 不再使用原版分散的布尔/时间戳混合表示：
+ * - 可空整数字段（integer|null，默认 null）：charmedById（魅惑来源球 id）、
+ *   grappleTargetId（本球正在抓取/追逐的目标球 id）、grappledById（正在抓取本球的球 id）。
+ * - 非负整数字段（默认 0）：frozenTicks、stasisTicks、charmedTicks、invulnerableTicks、
+ *   phasedTicks、chillStacks、sparkTicks、plagueTicks、pushTicks（击退剩余）、
+ *   slowTicks（减速剩余）、surfTicks（翻滚/冲浪剩余）。
  */
 export const BALL_STATUS_FIELDS = Object.freeze([
   'frozenTicks',
@@ -89,4 +94,12 @@ export const BALL_STATUS_FIELDS = Object.freeze([
   'chillStacks',
   'sparkTicks',
   'plagueTicks',
+  'grappleTargetId',
+  'grappledById',
+  'pushTicks',
+  'slowTicks',
+  'surfTicks',
 ]);
+
+/** status 中取值可为 integer|null（默认 null）的字段名单（frozen）。 */
+export const NULLABLE_BALL_STATUS_FIELDS = Object.freeze(['charmedById', 'grappleTargetId', 'grappledById']);
