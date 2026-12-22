@@ -2,8 +2,6 @@
 
 export const TAU = Math.PI * 2;
 
-const fontCache = new WeakMap();
-
 export function circle(ctx, x, y, r, fill) {
   ctx.fillStyle = fill;
   ctx.beginPath();
@@ -55,10 +53,9 @@ export function label(ctx, text, x, y, color, size, options = {}) {
     family = 'system-ui',
   } = options;
   const font = `${weight} ${size}px ${family}`;
-  if (fontCache.get(ctx) !== font) {
-    ctx.font = font;
-    fontCache.set(ctx, font);
-  }
+  // 无条件赋值：ctx.font 的真实值由 save()/restore() 栈管理，任何 JS 侧缓存
+  // 都会在 restore 回滚后与真实值分叉（曾致球体 HP 数字缩回 10px 默认字）。
+  ctx.font = font;
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
   const str = String(text);

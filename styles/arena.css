@@ -568,3 +568,67 @@ footer {
     margin-top: 1px;
   }
 }
+
+/* ≤460px 高的横屏手机（844x390 等）：再压一档顶栏/HUD/底栏，把高度让给竞技场 */
+@media (max-height: 460px) and (orientation: landscape) {
+  header {
+    height: 38px;
+    min-height: 38px;
+  }
+
+  header strong {
+    font-size: 15px;
+  }
+
+  header button,
+  header .icon,
+  footer button,
+  footer .icon,
+  footer #play {
+    height: 32px;
+  }
+
+  #play {
+    font-size: 13px;
+    padding: 0 14px;
+  }
+
+  #rates button {
+    height: 28px;
+    padding: 0 6px;
+  }
+
+  footer {
+    padding-top: 2px;
+  }
+
+  #hud,
+  #hud.squad {
+    padding: 2px 0;
+    gap: 2px 8px;
+  }
+
+  #hud .bar {
+    height: 4px;
+    margin: 1px 0;
+  }
+
+  #hud .line,
+  #hud .stat {
+    font-size: 11px;
+    min-height: 13px;
+    line-height: 13px;
+  }
+
+  #hud .line b {
+    font-size: 12.5px;
+  }
+
+  #hud time {
+    font-size: 17px;
+  }
+
+  #hud time span {
+    font-size: 9px;
+  }
+}

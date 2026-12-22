@@ -371,21 +371,17 @@
   border-top: 1px solid #33353e;
 }
 
-/* Preview toolbar strictly aligned with #skill-demo width */
+/* Preview toolbar spans the showcase width and wraps gracefully */
 .preview-tools {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 5px;
-  width: min(100%, var(--demo-width));
+  width: 100%;
   margin: 0 auto;
-  padding: 6px 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.preview-tools::-webkit-scrollbar {
-  display: none;
+  padding: 6px 12px;
+  overflow-x: visible;
 }
 
 .preview-tools strong,
@@ -418,7 +414,6 @@
 }
 
 .preview-tools #replay {
-  margin-left: auto;
   color: var(--ink-primary);
 }
 
@@ -489,12 +484,10 @@
   }
 }
 
-/* Consolidated desktop/laptop short-viewport layout (1280x720 zero clipping) */
-@media (min-width: 681px) and (max-height: 800px) {
-  #options {
-    --demo-width: 360px;
-  }
-
+/* Consolidated desktop/laptop short-viewport layout (1280x720 / 1440x900 zero clipping).
+   高度上限 940px：900px 高屏同样吃到整套垂向收紧；演示宽度按屏幕高度分档——
+   ≤800px 高屏缩到 360px，801–940px 高屏保持默认 490px 充裕展示。 */
+@media (min-width: 681px) and (max-height: 940px) {
   .picker-head,
   .picker-foot {
     padding-block: 8px;
@@ -613,6 +606,23 @@
     padding: 0 4px 4px;
     font-size: 12px;
     line-height: 1.35;
+  }
+}
+
+/* ≤800px 高的桌面屏（1280×720 / 900×760）才缩小演示画布；801–940px 保持充裕宽度 */
+@media (min-width: 681px) and (max-height: 800px) {
+  #options {
+    --demo-width: 360px;
+  }
+}
+
+/* 精细指针桌面：工具栏按钮适度紧凑；触屏/窄屏保持 ≥36px 触控热区 */
+@media (min-width: 681px) and (max-height: 940px) and (hover: hover) and (pointer: fine) {
+  .preview-tools button {
+    height: 30px;
+    min-width: 30px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 }
 
