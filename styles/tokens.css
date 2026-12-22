@@ -1,0 +1,63 @@
+/* Design tokens for 小球对决 · ORB DUEL */
+:root {
+  color-scheme: dark;
+
+  /* 5 Surface levels */
+  --bg-arena: #000000;
+  --bg-chrome: #101114;
+  --bg-panel: #15161a;
+  --bg-elevated: #1a1b20;
+  --bg-interactive: #29292b;
+
+  /* 4 Border levels */
+  --border-arena: #ffffff;
+  --border-subtle: #272727;
+  --border-default: #353535;
+  --border-strong: #777777;
+
+  /* 4 Ink levels */
+  --ink-primary: #f5f6fa;
+  --ink-secondary: #cccccc;
+  --ink-muted: #999ca9;
+  --ink-inverse: #090909;
+
+  /* Primary arcade accent + legacy inline-SVG compatibility alias */
+  --accent: #ffdb39;
+  --accent-gold: #ffdb39;
+  --accent-gold-hover: #ffea80;
+  --y: var(--accent);
+
+  /* Semantic combat status colors */
+  --status-spark: #ffe435;
+  --status-frost: #8ceaff;
+  --status-charm: #ff9acb;
+  --status-wind: #35f6e4;
+  --status-heal: #63ed91;
+  --status-danger: #ff384d;
+  --status-shield: #56caff;
+
+  /* Typography */
+  --font-sans: 'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 4px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Radius scale */
+  --radius-none: 0px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Motion tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 140ms;
+  --dur-ui: 180ms;
+}

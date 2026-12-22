@@ -1,0 +1,135 @@
+// 协议事件震屏与触觉反馈消费者（完全独立于音频系统，震动注入 ClientVfxStore 供 L0 渲染）。
+import { EVENT_TYPES } from '../../protocol/events.js';
+
+const EXPANSION_CAST_EVENTS = new Set([
+  EVENT_TYPES.EMBER_LOOP_DETONATE,
+  EVENT_TYPES.HIVE_SPAWN,
+  EVENT_TYPES.MIRROR_SUMMON,
+  EVENT_TYPES.MIRROR_SHATTER,
+  EVENT_TYPES.DICE_ROLL,
+  EVENT_TYPES.DICE_JACKPOT,
+  EVENT_TYPES.PLAGUE_INFECT,
+  EVENT_TYPES.PLAGUE_MUTATE,
+  EVENT_TYPES.TIDE_WAVE,
+  EVENT_TYPES.PUPPET_LINK,
+  EVENT_TYPES.PUPPET_SNAP,
+  EVENT_TYPES.SPLIT_DIVIDE,
+  EVENT_TYPES.SPLIT_SHOOT,
+  EVENT_TYPES.SPLIT_MERGE,
+  EVENT_TYPES.RAGE_CHARGE,
+  EVENT_TYPES.RAGE_SLASH,
+  EVENT_TYPES.RAGE_UNDYING,
+  EVENT_TYPES.BREW_THROW,
+  EVENT_TYPES.BREW_MIX,
+  EVENT_TYPES.BUILDER_WALL_PLACE,
+  EVENT_TYPES.BUILDER_WALL_SHATTER,
+  EVENT_TYPES.BUILDER_SIEGE_DETONATE,
+  EVENT_TYPES.GHOST_PHASE,
+  EVENT_TYPES.GHOST_WISP,
+]);
+
+export class FeedbackConsumer {
+  constructor({ vfxStore = null, motionEnabled = true, vibrate } = {}) {
+    this._vfxStore = vfxStore;
+    this._motionEnabled = Boolean(motionEnabled);
+    this._vibrate =
+      vibrate ??
+      ((ms) => {
+        if (typeof globalThis.navigator?.vibrate === 'function') {
+          globalThis.navigator.vibrate(ms);
+        }
+      });
+  }
+
+  setMotionEnabled(enabled) {
+    this._motionEnabled = Boolean(enabled);
+  }
+
+  isMotionEnabled() {
+    return this._motionEnabled;
+  }
+
+  impact(power) {
+    if (!this._motionEnabled) return;
+    const p = Number(power);
+    if (!Number.isFinite(p) || p <= 0) return;
+    this._vfxStore?.addShake?.(p);
+    if (p >= 3) {
+      try {
+        this._vibrate(Math.round(p * 5));
+      } catch {
+        // 忽略受限环境下的触觉 API 异常。
+      }
+    }
+  }
+
+  consume(events, snapshot) {
+    if (!this._motionEnabled || !Array.isArray(events) || events.length === 0) return;
+
+    for (const e of events) {
+      if (!e || typeof e.type !== 'string') continue;
+
+      switch (e.type) {
+        case EVENT_TYPES.VAMPIRE_DRAIN:
+          this.impact(e.isInitial ? 4 : 1.9);
+          break;
+
+        case EVENT_TYPES.SWORD_SLASH:
+          this.impact(3 + (e.tier || 0) * 2);
+          break;
+
+        case EVENT_TYPES.SHIELD_BASH:
+        case EVENT_TYPES.SHIELD_BREAK:
+        case EVENT_TYPES.CHARM_HEARTBREAK:
+        case EVENT_TYPES.ROCK_AFTERSHOCK:
+        case EVENT_TYPES.MAGNET_LOCK:
+          this.impact(4);
+          break;
+
+        case EVENT_TYPES.FROST_FREEZE:
+        case EVENT_TYPES.LIGHTNING_SPARK_DETONATE:
+        case EVENT_TYPES.GARDEN_THORN_HIT:
+          this.impact(3);
+          break;
+
+        case EVENT_TYPES.FROST_SHATTER:
+        case EVENT_TYPES.GRAVITY_WELL_COLLAPSE:
+        case EVENT_TYPES.ROCK_IMPACT:
+        case EVENT_TYPES.BALL_ELIMINATED:
+          this.impact(6);
+          break;
+
+        case EVENT_TYPES.LIGHTNING_STRIKE:
+        case EVENT_TYPES.WIND_WALL_SLAM:
+        case EVENT_TYPES.TIME_REWIND:
+          this.impact(5);
+          break;
+
+        case EVENT_TYPES.WIND_GUST_BURST:
+          this.impact(2);
+          break;
+
+        case EVENT_TYPES.AREA_BLAST:
+          this.impact(e.impactPower > 0 ? e.impactPower : 4);
+          break;
+
+        case EVENT_TYPES.DAMAGE:
+          if (e.kind === 'portal_beam') this.impact(5);
+          else if (e.kind === 'magnet_outbound') this.impact(3);
+          else if (e.kind === 'magnet_return') this.impact(4);
+          else if (e.kind === 'ember_burn') this.impact(2);
+          break;
+
+        default:
+          if (EXPANSION_CAST_EVENTS.has(e.type)) {
+            const heavy =
+              e.type === EVENT_TYPES.DICE_JACKPOT ||
+              e.type === EVENT_TYPES.BUILDER_SIEGE_DETONATE ||
+              e.type === EVENT_TYPES.EMBER_LOOP_DETONATE;
+            this.impact(heavy ? 4 : 2);
+          }
+          break;
+      }
+    }
+  }
+}

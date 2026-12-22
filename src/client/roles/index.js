@@ -1,0 +1,118 @@
+import { ROLE_CATALOG } from '../../config/catalog.js';
+import { validateClientRoleVisualPlugin } from '../../protocol/role-plugin.js';
+
+import sword from './sword.js';
+import vampire from './vampire.js';
+import portal from './portal.js';
+import shield from './shield.js';
+import garden from './garden.js';
+import frost from './frost.js';
+import lightning from './lightning.js';
+import charm from './charm.js';
+import gravity from './gravity.js';
+import wind from './wind.js';
+import rock from './rock.js';
+import magnet from './magnet.js';
+import time from './time.js';
+import ember from './ember.js';
+import hive from './hive.js';
+import mirror from './mirror.js';
+import dice from './dice.js';
+import plague from './plague.js';
+import tide from './tide.js';
+import puppet from './puppet.js';
+import split from './split.js';
+import rage from './rage.js';
+import brew from './brew.js';
+import builder from './builder.js';
+import ghost from './ghost.js';
+
+const ALL_PLUGINS = [
+  sword,
+  vampire,
+  portal,
+  shield,
+  garden,
+  frost,
+  lightning,
+  charm,
+  gravity,
+  wind,
+  rock,
+  magnet,
+  time,
+  ember,
+  hive,
+  mirror,
+  dice,
+  plague,
+  tide,
+  puppet,
+  split,
+  rage,
+  brew,
+  builder,
+  ghost,
+];
+
+const byKey = {};
+for (const plugin of ALL_PLUGINS) {
+  const errors = validateClientRoleVisualPlugin(plugin);
+  if (errors.length > 0) {
+    const keyLabel = plugin?.roleKey ?? '<unknown>';
+    throw new Error(`Invalid client role visual plugin "${keyLabel}": ${errors.join('; ')}`);
+  }
+  if (Object.prototype.hasOwnProperty.call(byKey, plugin.roleKey)) {
+    throw new Error(`Duplicate client role visual plugin for roleKey "${plugin.roleKey}"`);
+  }
+  byKey[plugin.roleKey] = plugin;
+}
+
+if (Object.keys(byKey).length !== ROLE_CATALOG.length) {
+  throw new Error(
+    `Client role visual plugin count mismatch: expected ${ROLE_CATALOG.length}, got ${Object.keys(byKey).length}`,
+  );
+}
+
+const ordered = ROLE_CATALOG.map((meta) => {
+  const plugin = byKey[meta.key];
+  if (!plugin) {
+    throw new Error(`Missing client role visual plugin for ROLE_CATALOG key "${meta.key}"`);
+  }
+  return plugin;
+});
+
+export const ROLE_VISUAL_PLUGINS = Object.freeze(ordered);
+export const ROLE_VISUAL_BY_KEY = Object.freeze(byKey);
+
+export const RoleVisualRegistry = Object.freeze({
+  get(roleKey) {
+    return ROLE_VISUAL_BY_KEY[roleKey];
+  },
+
+  list() {
+    return ROLE_VISUAL_PLUGINS;
+  },
+
+  has(roleKey) {
+    return Object.prototype.hasOwnProperty.call(ROLE_VISUAL_BY_KEY, roleKey);
+  },
+
+  formatTelemetry(roleKey, telemetry) {
+    const plugin = ROLE_VISUAL_BY_KEY[roleKey];
+    if (!plugin) return '';
+    return plugin.formatTelemetry(telemetry ?? {});
+  },
+
+  formatDemoBadge(roleKey, telemetry) {
+    const plugin = ROLE_VISUAL_BY_KEY[roleKey];
+    if (!plugin) return '技能演示';
+    return plugin.formatDemoBadge ? plugin.formatDemoBadge(telemetry ?? {}) : '技能演示';
+  },
+
+  getAudioProfile(roleKey) {
+    return ROLE_VISUAL_BY_KEY[roleKey]?.audioProfile ?? null;
+  },
+});
+
+export default RoleVisualRegistry;
