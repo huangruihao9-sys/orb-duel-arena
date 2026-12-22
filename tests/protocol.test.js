@@ -13,6 +13,9 @@ import {
   MIN_SEATS,
   MAX_SEATS,
   PLAYBACK_RATES,
+  MATCH_MODES,
+  BALL_STATUS_FIELDS,
+  NULLABLE_BALL_STATUS_FIELDS,
 } from '../src/config/constants.js';
 import { SHIELD_GAIN, SHIELD_MAX, BASH_BASE, SHATTER, COLLISION_CHIP_DAMAGE } from '../src/config/balance.js';
 import {
@@ -32,6 +35,8 @@ import {
   EVENT_TYPES,
   EVENT_FACTORIES,
   EVENT_PAYLOAD_FIELDS,
+  DEPLOYABLE_ENTITY_KINDS,
+  DAMAGE_KINDS,
   createEvent,
   validateEvent,
   assertValidEvent,
@@ -49,6 +54,10 @@ import {
 } from '../src/protocol/snapshot.js';
 import {
   ENGINE_ROLE_PLUGIN_HOOKS,
+  ENGINE_ROLE_PLUGIN_OPTIONAL_HOOKS,
+  ENGINE_ROLE_PLUGIN_OPTIONAL_PRIORITIES,
+  CLIENT_ROLE_VISUAL_OPTIONAL_HOOKS,
+  CLIENT_ROLE_VISUAL_OPTIONAL_METADATA,
   validateEngineRolePlugin,
   validateClientRoleVisualPlugin,
 } from '../src/protocol/role-plugin.js';
@@ -203,6 +212,29 @@ test('constants.js 点名常量取原版实测值', async () => {
   }
 });
 
+test('BALL_STATUS_FIELDS 覆盖 14 个字段且共享枚举数组冻结', () => {
+  assert.deepEqual([...BALL_STATUS_FIELDS], [
+    'frozenTicks',
+    'stasisTicks',
+    'charmedTicks',
+    'charmedById',
+    'invulnerableTicks',
+    'phasedTicks',
+    'chillStacks',
+    'sparkTicks',
+    'plagueTicks',
+    'grappleTargetId',
+    'grappledById',
+    'pushTicks',
+    'slowTicks',
+    'surfTicks',
+  ]);
+  assert.deepEqual([...NULLABLE_BALL_STATUS_FIELDS], ['charmedById', 'grappleTargetId', 'grappledById']);
+  for (const list of [BALL_STATUS_FIELDS, NULLABLE_BALL_STATUS_FIELDS, PLAYBACK_RATES, MATCH_MODES]) {
+    assert.equal(Object.isFrozen(list), true);
+  }
+});
+
 test('balance.js 壁垒与体碰基础数值与原版一致', async () => {
   const { shieldGain, shieldMax, bashBase, shatter } = await import('../src/config/shield.js');
   assert.equal(SHIELD_GAIN, shieldGain);
@@ -214,13 +246,13 @@ test('balance.js 壁垒与体碰基础数值与原版一致', async () => {
 
 // ── 三、事件契约 ──────────────────────────────────────────────────────
 
-test('EVENT_TYPES 全小写 snake_case、无重名、覆盖 68 个事件', () => {
+test('EVENT_TYPES 全小写 snake_case、无重名、覆盖 73 个事件', () => {
   const keys = Object.keys(EVENT_TYPES);
   const values = Object.values(EVENT_TYPES);
   assert.equal(keys.length, values.length);
   assert.equal(new Set(values).size, values.length, 'event names must be unique');
   for (const value of values) assert.match(value, SNAKE_CASE_RE, `event name "${value}"`);
-  assert.equal(values.length, 68);
+  assert.equal(values.length, 73);
 });
 
 test('事件类型覆盖生命周期点名事件与全部 25 角色前缀', () => {
@@ -242,6 +274,136 @@ test('EVENT_PAYLOAD_FIELDS 覆盖全部事件且 shield_break 含 targetX/target
   assert.ok('targetY' in shieldBreak);
   for (const [name, fields] of Object.entries(EVENT_PAYLOAD_FIELDS)) {
     assert.ok('tick' in fields, `event ${name} payload must declare tick`);
+  }
+});
+
+test('渲染与音效载荷字段已补全到既有事件', () => {
+  const expected = {
+    wall_bounce: { roleKey: 'string', stacks: 'number', hitBarrier: 'boolean' },
+    sword_slash: { angle: 'number', stacks: 'number', armorBreak: 'boolean' },
+    vampire_drain: { isInitial: 'boolean', x: 'number', y: 'number' },
+    shield_bash: { angle: 'number' },
+    lightning_strike: { hops: 'array', seed: 'number' },
+    time_rewind: { fromX: 'number', fromY: 'number', toX: 'number', toY: 'number' },
+    ember_loop_detonate: { polygon: 'array', x: 'number', y: 'number' },
+    wind_gust_burst: { fromWake: 'boolean' },
+  };
+  for (const [name, fields] of Object.entries(expected)) {
+    for (const [field, kind] of Object.entries(fields)) {
+      assert.equal(EVENT_PAYLOAD_FIELDS[name][field], kind, `${name}.${field}`);
+    }
+  }
+});
+
+test('新增 wind_wall_slam / rage_slash / area_blast 事件可构造且可校验', () => {
+  const slam = EVENT_FACTORIES.wind_wall_slam({
+    tick: 100,
+    ballId: 1,
+    ownerId: 2,
+    x: 5,
+    y: 6,
+    normalX: 1,
+    normalY: 0,
+    damage: 9,
+    isPrimary: true,
+  });
+  const slash = EVENT_FACTORIES.rage_slash({
+    tick: 101,
+    ballId: 1,
+    targetId: 2,
+    x: 5,
+    y: 6,
+    angle: 0.7,
+    damage: 12,
+    heal: 3,
+  });
+  const blast = EVENT_FACTORIES.area_blast({
+    tick: 102,
+    ownerId: null,
+    roleKey: 'ember',
+    x: 5,
+    y: 6,
+    radius: 160,
+    variant: 'loop',
+    durationTicks: 20,
+    impactPower: 3.5,
+  });
+  assert.equal(EVENT_TYPES.WIND_WALL_SLAM, 'wind_wall_slam');
+  assert.equal(EVENT_TYPES.RAGE_SLASH, 'rage_slash');
+  assert.equal(EVENT_TYPES.AREA_BLAST, 'area_blast');
+  for (const event of [slam, slash, blast]) {
+    assertValidEvent(event);
+    assert.equal(Object.isFrozen(event), true);
+    assert.deepEqual(JSON.parse(JSON.stringify(event)), { ...event });
+  }
+  assert.ok(
+    validateEvent({
+      type: 'area_blast',
+      ownerId: null,
+      roleKey: 'ember',
+      x: 5,
+      y: 6,
+      radius: 160,
+      variant: 'loop',
+    }).length > 0,
+    'area_blast requires durationTicks and impactPower',
+  );
+  assert.ok(
+    validateEvent({
+      type: 'wind_wall_slam',
+      tick: 1,
+      ballId: 1,
+      ownerId: 2,
+      x: 5,
+      y: 6,
+      normalX: 1,
+      normalY: 0,
+      damage: 9,
+      isPrimary: true,
+      extra: 1,
+    }).length > 0,
+    'unknown payload fields are rejected',
+  );
+});
+
+test('交叉增补字段覆盖既有事件与两个无伤害触发事件', () => {
+  const expected = {
+    mirror_summon: { mimicRoleKey: ['string', 'null'], targetId: ['number', 'null'] },
+    puppet_snap: { overstretched: 'boolean' },
+    garden_thorn_hit: { x: 'number', y: 'number', bloomed: 'boolean' },
+    mirror_shatter: { x: 'number', y: 'number' },
+    builder_wall_shatter: { x: 'number', y: 'number' },
+    brew_mix: { x: 'number', y: 'number' },
+    frost_chill: { tick: 'number', ballId: 'number', targetId: 'number', stacks: 'number', x: 'number', y: 'number' },
+    split_shoot: { tick: 'number', ballId: 'number', x: 'number', y: 'number', missileCount: 'number' },
+  };
+  for (const [name, fields] of Object.entries(expected)) {
+    for (const [field, kind] of Object.entries(fields)) {
+      const actual = EVENT_PAYLOAD_FIELDS[name][field];
+      const expectedKind = Array.isArray(kind) ? [...kind] : kind;
+      const actualKind = Array.isArray(actual) ? [...actual] : actual;
+      assert.deepEqual(actualKind, expectedKind, `${name}.${field}`);
+    }
+  }
+  const chill = EVENT_FACTORIES.frost_chill({ tick: 60, ballId: 1, targetId: 2, stacks: 2, x: 10, y: 20 });
+  const shoot = EVENT_FACTORIES.split_shoot({ tick: 70, ballId: 1, x: 10, y: 20, missileCount: 2 });
+  assert.equal(EVENT_TYPES.FROST_CHILL, 'frost_chill');
+  assert.equal(EVENT_TYPES.SPLIT_SHOOT, 'split_shoot');
+  for (const event of [chill, shoot]) {
+    assertValidEvent(event);
+    assert.deepEqual(JSON.parse(JSON.stringify(event)), { ...event });
+  }
+});
+
+test('DEPLOYABLE_ENTITY_KINDS 与 DAMAGE_KINDS 冻结且内容完整', () => {
+  assert.deepEqual([...DEPLOYABLE_ENTITY_KINDS], ['portal', 'thorn', 'bee', 'wall', 'mirror']);
+  assert.equal(Object.isFrozen(DEPLOYABLE_ENTITY_KINDS), true);
+  assert.equal(DAMAGE_KINDS.length, 44);
+  assert.equal(new Set(DAMAGE_KINDS).size, 44);
+  for (const kind of DAMAGE_KINDS) assert.match(kind, SNAKE_CASE_RE);
+  assert.equal(Object.isFrozen(DAMAGE_KINDS), true);
+  for (const required of ['contact', 'sword_wave', 'mirror_shard', 'builder_siege', 'ghost_wisp']) {
+    assert.ok(DAMAGE_KINDS.includes(required), `missing damage kind ${required}`);
   }
 });
 
@@ -287,7 +449,17 @@ test('createEvent 与校验器拦下未知类型、缺字段、坏类型、未�
   assert.throws(() => EVENT_FACTORIES.heal({ tick: 1 }), TypeError);
   assert.throws(() => EVENT_FACTORIES.heal({ tick: 1, ballId: 1, amount: 2, x: 0, y: 0, sourceKind: 3 }), TypeError);
   assert.throws(() => EVENT_FACTORIES.heal({ tick: 1, ballId: 1, amount: 2, x: 0, y: 0, sourceKind: 'skill', extra: 1 }), TypeError);
-  const event = EVENT_FACTORIES.wall_bounce({ tick: 5, ballId: 1, x: 28, y: 52, normalX: 1, normalY: 0 });
+  const event = EVENT_FACTORIES.wall_bounce({
+    tick: 5,
+    ballId: 1,
+    roleKey: 'sword',
+    stacks: 3,
+    hitBarrier: false,
+    x: 28,
+    y: 52,
+    normalX: 1,
+    normalY: 0,
+  });
   assert.deepEqual(validateEvent(event), []);
   assert.deepEqual(validateEvent({ type: 'heal', tick: 1, ballId: 1, amount: 2, x: 0, y: 0, sourceKind: 'skill' }), []);
   assert.ok(validateEvent({ type: 'nope' }).length > 0);
@@ -361,23 +533,23 @@ const sampleTelemetry = Object.freeze({
   portal: { kind: 'portal', gateCount: 4, nextGateSeconds: 2 },
   shield: { kind: 'shield', shield: 8, bashDamage: 15 },
   garden: { kind: 'garden', plantCount: 2, sowTicksRemaining: 240, paused: false },
-  frost: { kind: 'frost', lanceTicksRemaining: 180, paused: false },
+  frost: { kind: 'frost', lanceTicksRemaining: 180, chargingSlow: false },
   lightning: { kind: 'lightning', strikeTicksRemaining: 480 },
   charm: { kind: 'charm', castTicksRemaining: 600, paused: false },
   gravity: { kind: 'gravity', wellTicksRemaining: 300, chargingSlow: false },
   wind: { kind: 'wind', wakeTicksRemaining: 540 },
   rock: { kind: 'rock', dropTicksRemaining: 420, faultActive: true },
   magnet: { kind: 'magnet', bladeTicksRemaining: 120, discReturning: false, bladeReady: false },
-  time: { kind: 'time', markTicksRemaining: null, rewindTicksRemaining: 700, paused: false },
+  time: { kind: 'time', markTicksRemaining: null, rewindTicksRemaining: 700, paused: false, pendingHeal: 6 },
   ember: { kind: 'ember', trailCount: 12 },
   hive: { kind: 'hive', beeCount: 3, hatchTicksRemaining: 200 },
   mirror: { kind: 'mirror', mirrorActive: true, castTicksRemaining: 100 },
-  dice: { kind: 'dice', face: null, rollTicksRemaining: 60 },
+  dice: { kind: 'dice', face: null, rollTicksRemaining: 60, shield: 5 },
   plague: { kind: 'plague', infectedCount: 2, spreadTicksRemaining: 90 },
-  tide: { kind: 'tide', flow: 0, tideTicksRemaining: 130 },
+  tide: { kind: 'tide', flow: 1, tideTicksRemaining: 130 },
   puppet: { kind: 'puppet', castTicksRemaining: 140 },
   split: { kind: 'split', orbCount: 2, fissionTicksRemaining: 160 },
-  rage: { kind: 'rage', bloodthirsting: true, dashTicksRemaining: 80 },
+  rage: { kind: 'rage', bloodthirsting: true, dashTicksRemaining: 80, undyingTicksRemaining: 0 },
   brew: { kind: 'brew', reagentIndex: 1, throwTicksRemaining: 50 },
   builder: { kind: 'builder', wallCount: 2, siegeCollapsing: false, buildTicksRemaining: 70 },
   ghost: { kind: 'ghost', phaseTicksRemaining: 0, castTicksRemaining: 220 },
@@ -458,7 +630,7 @@ test('createSnapshot 冻结结果并默认空实体集合', () => {
   assertSerializableSnapshot(snapshot);
 });
 
-test('createBallSnapshot 默认 status 归零且 charmedById 为 null', () => {
+test('createBallSnapshot 默认 status 归零且可空 ID 字段为 null', () => {
   const ball = createBallSnapshot({ id: 1, slotIndex: 0, roleKey: 'sword', factionId: 'f0', hp: 105, maxHp: 105 });
   assert.deepEqual(ball.status, {
     frozenTicks: 0,
@@ -470,10 +642,41 @@ test('createBallSnapshot 默认 status 归零且 charmedById 为 null', () => {
     chillStacks: 0,
     sparkTicks: 0,
     plagueTicks: 0,
+    grappleTargetId: null,
+    grappledById: null,
+    pushTicks: 0,
+    slowTicks: 0,
+    surfTicks: 0,
   });
   assert.deepEqual(ball.roleState, {});
   assert.deepEqual(ball.telemetry, { kind: 'sword' });
   assert.equal(ball.radius, 28);
+});
+
+test('ball.status 校验可空整数 ID 与非负 tick 字段', () => {
+  const withNullIds = buildValidSnapshot();
+  withNullIds.balls[0].status = {
+    ...withNullIds.balls[0].status,
+    charmedById: 3,
+    grappleTargetId: null,
+    grappledById: 2,
+    pushTicks: 0,
+    slowTicks: 120,
+    surfTicks: 60,
+  };
+  assert.deepEqual(validateSnapshot(withNullIds), []);
+
+  const badNullable = buildValidSnapshot();
+  badNullable.balls[0].status = { ...badNullable.balls[0].status, grappleTargetId: 'x' };
+  assert.throws(() => assertSerializableSnapshot(badNullable), /grappleTargetId/);
+
+  const badTicks = buildValidSnapshot();
+  badTicks.balls[0].status = { ...badTicks.balls[0].status, surfTicks: -1 };
+  assert.throws(() => assertSerializableSnapshot(badTicks), /surfTicks/);
+
+  const nullTicks = buildValidSnapshot();
+  nullTicks.balls[0].status = { ...nullTicks.balls[0].status, pushTicks: null };
+  assert.throws(() => assertSerializableSnapshot(nullTicks), /pushTicks/);
 });
 
 test('ROLE_TELEMETRY_FIELDS 覆盖全部 25 角色且样例 telemetry 全部合法', () => {
@@ -581,4 +784,70 @@ test('validateClientRoleVisualPlugin 接受完整插件并拦下缺陷', () => {
   const unknown = { roleKey: 'frost', formatTelemetry: () => '', drawBody: () => {}, spark: true };
   assert.ok(validateClientRoleVisualPlugin(unknown).length > 0);
   assert.ok(validateClientRoleVisualPlugin(null).length > 0);
+});
+
+test('validateEngineRolePlugin 接受可选钩子与优先级并拦下坏值', () => {
+  assert.equal(ENGINE_ROLE_PLUGIN_OPTIONAL_HOOKS.length, 9);
+  assert.equal(ENGINE_ROLE_PLUGIN_OPTIONAL_PRIORITIES.length, 3);
+  const plugin = {
+    ...buildEnginePlugin('ghost'),
+    onPreMove: () => {},
+    getSpeedMultiplier: () => 1,
+    applyFieldForce: () => {},
+    resolveBarriers: () => undefined,
+    onBoundary: () => {},
+    canCollideWithBall: () => false,
+    onControlEnded: () => {},
+    onDeployablePurge: () => {},
+    onPostStep: () => {},
+    touchPriority: 10,
+    clashPriority: -3.5,
+    tickOrder: 2,
+  };
+  assert.deepEqual(validateEngineRolePlugin(plugin), []);
+  const badHook = { ...plugin, onPreMove: 42 };
+  assert.ok(validateEngineRolePlugin(badHook).length > 0);
+  const badPriority = { ...plugin, tickOrder: 'high' };
+  assert.ok(validateEngineRolePlugin(badPriority).length > 0);
+  const badInfinity = { ...plugin, clashPriority: Number.POSITIVE_INFINITY };
+  assert.ok(validateEngineRolePlugin(badInfinity).length > 0);
+  const unknown = { ...plugin, customField: 1 };
+  assert.ok(validateEngineRolePlugin(unknown).length > 0);
+});
+
+test('validateClientRoleVisualPlugin 接受扩展钩子与元数据并拦下坏值', () => {
+  assert.equal(CLIENT_ROLE_VISUAL_OPTIONAL_HOOKS.length, 6);
+  assert.equal(CLIENT_ROLE_VISUAL_OPTIONAL_METADATA.length, 4);
+  const plugin = {
+    roleKey: 'mirror',
+    formatTelemetry: () => '镜像中',
+    drawBody: () => {},
+    drawUnderlay: () => {},
+    drawEntity: () => {},
+    drawForeground: () => {},
+    drawOverlay: () => {},
+    formatDemoBadge: () => '映照',
+    topPassWhen: () => true,
+    portrait: { scale: 1.2, offsetX: 0, offsetY: -4 },
+    needsTargetAngle: true,
+    audioProfile: { hit: 'glass', volume: 0.8 },
+    palette: { bodyFill: '#d7f4ff', uiText: '#111216', innerFace: '#ffffff' },
+  };
+  assert.deepEqual(validateClientRoleVisualPlugin(plugin), []);
+  const missingPortraitField = { ...plugin, portrait: { scale: 1.2 } };
+  assert.ok(validateClientRoleVisualPlugin(missingPortraitField).length > 0);
+  const badPortraitValue = { ...plugin, portrait: { scale: 'big', offsetX: 0, offsetY: 0 } };
+  assert.ok(validateClientRoleVisualPlugin(badPortraitValue).length > 0);
+  const arrayPortrait = { ...plugin, portrait: [1, 2] };
+  assert.ok(validateClientRoleVisualPlugin(arrayPortrait).length > 0);
+  const unknownPortraitField = { ...plugin, portrait: { scale: 1, offsetX: 0, offsetY: 0, rotate: 1 } };
+  assert.ok(validateClientRoleVisualPlugin(unknownPortraitField).length > 0);
+  const badAngle = { ...plugin, needsTargetAngle: 1 };
+  assert.ok(validateClientRoleVisualPlugin(badAngle).length > 0);
+  const badAudio = { ...plugin, audioProfile: 'none' };
+  assert.ok(validateClientRoleVisualPlugin(badAudio).length > 0);
+  const badPalette = { ...plugin, palette: () => ({}) };
+  assert.ok(validateClientRoleVisualPlugin(badPalette).length > 0);
+  const badDraw = { ...plugin, drawEntity: 'nope' };
+  assert.ok(validateClientRoleVisualPlugin(badDraw).length > 0);
 });
