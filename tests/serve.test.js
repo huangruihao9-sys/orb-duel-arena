@@ -143,9 +143,29 @@ test('tools/serve.js serves allowed static assets with no-store and blocks disal
   assert.match(String(jsRes.headers['content-type'] || ''), /javascript/i);
   assert.match(String(jsRes.headers['cache-control'] || ''), /no-store/i);
 
-  const cssRes = await httpGetRaw(port, '/styles/game.css');
-  assert.equal(cssRes.status, 200);
-  assert.match(String(cssRes.headers['content-type'] || ''), /text\/css/i);
+  // 组合根直接依赖的引擎与客户端入口、五层样式层全部可服务
+  for (const path of [
+    '/src/engine/MatchEngine.js',
+    '/src/client/app.js',
+    '/styles/tokens.css',
+    '/styles/base.css',
+    '/styles/arena.css',
+    '/styles/picker.css',
+    '/styles/rules.css',
+  ]) {
+    const res = await httpGetRaw(port, path);
+    assert.equal(res.status, 200, `${path} should be served`);
+    assert.match(String(res.headers['cache-control'] || ''), /no-store/i, `${path} no-store`);
+    if (path.endsWith('.js')) {
+      assert.match(String(res.headers['content-type'] || ''), /javascript/i, `${path} js mime`);
+    } else {
+      assert.match(String(res.headers['content-type'] || ''), /text\/css/i, `${path} css mime`);
+    }
+  }
+
+  // legacy 单体样式已删除，必须 404
+  const legacyRes = await httpGetRaw(port, '/styles/game.css');
+  assert.equal(legacyRes.status, 404);
 
   const pkgRes = await httpGetRaw(port, '/package.json');
   assert.equal(pkgRes.status, 404);
