@@ -42,7 +42,7 @@ export const plugin = Object.freeze({
     if (!ball) return;
 
     if (layer === 'L3a') {
-      const accent = frame.palette?.accent ?? ROLE_PALETTE.mirror.accent;
+      const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.mirror.accent;
       const mirrors = snapshot?.entities?.mirrors ?? [];
       for (const m of mirrors) {
         if (m.ownerId !== ball.id) continue;

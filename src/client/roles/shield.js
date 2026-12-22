@@ -100,8 +100,8 @@ export const plugin = Object.freeze({
       const broken = t / duration;
       if (broken < 0 || broken >= 1) continue;
 
-      const sx = s.x ?? ball.x ?? 0;
-      const sy = s.y ?? ball.y ?? 0;
+      const sx = ball.x ?? s.x ?? 0;
+      const sy = ball.y ?? s.y ?? 0;
 
       ctx.save();
       ctx.translate(sx, sy);

@@ -7,15 +7,6 @@ const ROLE_KEY = 'time';
 const AMBER = '#ffbf38';
 const TIME_CYCLE = 1038;
 
-function fallbackGoldFace(ctx, radius) {
-  const face = ctx.createRadialGradient(-10, -12, 2, 0, 0, radius);
-  face.addColorStop(0, '#fff8bb');
-  face.addColorStop(0.45, '#ffd768');
-  face.addColorStop(0.85, '#da8b18');
-  face.addColorStop(1, '#ffe49b');
-  return face;
-}
-
 function drawDial(ctx, r, part) {
   ctx.save();
   ctx.strokeStyle = '#a86c17';
@@ -79,11 +70,7 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     const ball = frame?.ball ?? {};
     const time = Number.isFinite(frame?.time) ? frame.time : (frame?.snapshot?.elapsed ?? 0);
-    const sprites = frame?.sprites;
-
-    drawOrbShell(ctx, frame);
-    const goldFace = sprites?.getGoldFaceGradient?.(ctx, BALL_RADIUS) ?? fallbackGoldFace(ctx, BALL_RADIUS);
-    circle(ctx, 0, 0, BALL_RADIUS, goldFace);
+    drawOrbShell(ctx, frame, { useGoldFace: true });
     drawOrbHp(ctx, frame);
 
     const rewindTicks = Number.isFinite(ball.telemetry?.rewindTicksRemaining)

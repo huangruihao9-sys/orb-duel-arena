@@ -96,8 +96,8 @@ export const lightningPlugin = {
     }
     if (primary) ctx.emit('lightning_strike', { ballId: ball.id, ...primary, hops, seed: ctx.tick });
   },
-  onWallBounce() {
-    return 0;
+  onWallBounce(ball) {
+    return ball.roleState.n;
   },
   onBallCollision() {},
   onBeforeDamage() {},

@@ -34,7 +34,7 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
     const s = Math.sin(6 * t);
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.plague.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.plague.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
     ctx.rotate(t);
@@ -52,7 +52,7 @@ export const plugin = Object.freeze({
     const { ball, snapshot } = frame;
     if (!ball) return;
     const t = frame.time ?? snapshot?.elapsed ?? 0;
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.plague.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.plague.accent;
     const balls = snapshot?.balls ?? [];
 
     if (!ball.alive) return;

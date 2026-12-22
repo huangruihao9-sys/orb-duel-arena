@@ -191,8 +191,8 @@ export const rockPlugin = {
       }
     }
   },
-  onWallBounce() {
-    return 0;
+  onWallBounce(ball) {
+    return Math.floor(ball.roleState.cool / 160);
   },
   onBallCollision() {},
   onBeforeDamage() {},

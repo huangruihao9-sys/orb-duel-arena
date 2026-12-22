@@ -134,7 +134,7 @@ export const magnetPlugin = {
       if (target.id === disc.targetId && !disc.back) disc.glideTicks = GLIDE_TICKS;
       applyDamage(ctx, target, (disc.back ? RETURN_DAMAGE : OUTBOUND_DAMAGE) + Math.floor(target.shield * 0.95), {
         source: ball,
-        kind: disc.back ? 'magnet_return' : 'magnet_outbound',
+        reportHit: true, kind: disc.back ? 'magnet_return' : 'magnet_outbound',
       });
       releaseDeadGrapples(ctx, [ball, target]);
       // 主人阵亡（破盾反伤）即停止本帧命中结算（等价基线 break）

@@ -201,13 +201,6 @@ export class ClientVfxStore {
       for (const b of snapshot.balls) ballById.set(b.id, b);
     }
 
-    const contactDamageTicks = new Set();
-    for (const e of events) {
-      if (e?.type === EVENT_TYPES.DAMAGE && e.kind === 'contact') {
-        contactDamageTicks.add(`${e.tick}:${e.targetId}`);
-      }
-    }
-
     const anchorOf = (e, ball) => ({
       id: ball?.id ?? e.targetId ?? e.ballId ?? null,
       x: Number.isFinite(e?.x) ? e.x : (ball?.x ?? 0),
@@ -235,22 +228,15 @@ export class ClientVfxStore {
 
         case EVENT_TYPES.COLLISION_CHIP: {
           this.emitParticles(e.x, e.y, '#ffffff', 5, 0);
-          if (e.damage > 0) {
-            for (const id of [e.aId, e.bId]) {
-              if (!contactDamageTicks.has(`${e.tick}:${id}`)) {
-                const b = ballById.get(id);
-                if (b) this.emitText(b, `−${e.damage}`, '#ffffff', snapshot);
-              }
-            }
-          }
+          // 体碰的实际扣血已由每个目标的 damage 事件给出。无敌时只有偏转。
           break;
         }
 
         case EVENT_TYPES.DAMAGE: {
           const target = ballById.get(e.targetId);
-          const src = e.sourceId != null ? ballById.get(e.sourceId) : null;
           let tint = '#ffffff';
           if (e.kind === 'contact') tint = '#ffffff';
+          else if (e.kind === 'shield_counter') tint = '#ff943a';
           else if (e.kind === 'vampire_drain') tint = '#ff3449';
           else if (e.kind === 'sword_slash' || e.kind === 'sword_wave') tint = '#ffdb39';
           else if (e.sourceRoleKey) tint = accentOf(e.sourceRoleKey);
@@ -271,8 +257,16 @@ export class ClientVfxStore {
           }
           if (e.kind === 'sword_wave') {
             this.emitText(anchor, '剑气', '#ffdb39', snapshot);
-          } else if (e.kind === 'ember_burn') {
-            this.emitText(anchor, '灼烧', accentOf('ember'), snapshot);
+          }
+          break;
+        }
+
+        case EVENT_TYPES.SKILL_HIT: {
+          const src = ballById.get(e.sourceId);
+          const target = ballById.get(e.targetId);
+          if (e.kind === 'ember_burn') {
+            this.emitParticles(e.x, e.y, accentOf('ember'), 12, 1);
+            this.emitText(anchorOf(e, target), '灼烧', accentOf('ember'), snapshot);
           } else if (e.kind === 'dice_steal' && src && target) {
             this.rays.push({
               fromId: src.id,
@@ -610,6 +604,7 @@ export class ClientVfxStore {
 
         case EVENT_TYPES.WIND_WALL_SLAM: {
           this.wallSlams.push({
+            ownerId: e.ownerId,
             x: e.x,
             y: e.y,
             normalX: e.normalX,
@@ -927,6 +922,7 @@ export class ClientVfxStore {
         }
 
         case EVENT_TYPES.BREW_THROW: {
+          if (e.mixed) break;
           const caster = ballById.get(e.ballId);
           const ink = BREW_INKS[(e.reagentIndex | 0) % 3] ?? accentOf('brew');
           this.emitParticles(e.x, e.y, ink, 10, 1);
@@ -1063,6 +1059,7 @@ export class ClientVfxStore {
         activeIds.add(trap.eid);
         if (!this._seenHeartTraps.has(trap.eid)) {
           this._seenHeartTraps.add(trap.eid);
+          this.emitParticles(trap.x, trap.y, '#ff78be', 12, 1);
           this.emitText({ x: trap.x, y: trap.y }, '心结', '#ff78be', snapshot);
         }
       }

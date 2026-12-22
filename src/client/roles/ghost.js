@@ -29,7 +29,7 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
     const s = Math.sin(6 * t);
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.ghost.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.ghost.accent;
     const phased =
       (frame.ball?.status?.phasedTicks ?? 0) > 0 ||
       (frame.ball?.telemetry?.phaseTicksRemaining ?? 0) > 0;
@@ -49,7 +49,7 @@ export const plugin = Object.freeze({
     if (frame.layer !== 'L4') return;
     const { ball, snapshot } = frame;
     if (!ball) return;
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.ghost.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.ghost.accent;
     const shards = snapshot?.entities?.shards ?? [];
     const missiles = snapshot?.entities?.missiles ?? [];
 

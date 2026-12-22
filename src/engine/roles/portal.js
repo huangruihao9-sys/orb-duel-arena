@@ -147,7 +147,7 @@ function processBeams(ctx) {
         continue;
       }
       beam.hitIds[target.id] = true;
-      ctx.applyDamage(target, BEAM_DAMAGE + beam.bonus, { source: owner, kind: 'portal_beam' });
+      ctx.applyDamage(target, BEAM_DAMAGE + beam.bonus, { source: owner, reportHit: true, kind: 'portal_beam' });
     }
     beam.leftTicks -= 1;
   }

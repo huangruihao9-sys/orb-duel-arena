@@ -79,7 +79,6 @@ export class FeedbackConsumer {
           break;
 
         case EVENT_TYPES.SHIELD_BASH:
-        case EVENT_TYPES.SHIELD_BREAK:
         case EVENT_TYPES.CHARM_HEARTBREAK:
         case EVENT_TYPES.ROCK_AFTERSHOCK:
           this.impact(4);
@@ -91,6 +90,7 @@ export class FeedbackConsumer {
           this.impact(3);
           break;
 
+        case EVENT_TYPES.SHIELD_BREAK:
         case EVENT_TYPES.FROST_SHATTER:
         case EVENT_TYPES.GRAVITY_WELL_COLLAPSE:
         case EVENT_TYPES.ROCK_IMPACT:
@@ -104,22 +104,23 @@ export class FeedbackConsumer {
           this.impact(5);
           break;
 
-        case EVENT_TYPES.WIND_GUST_BURST:
-          this.impact(2);
+        case EVENT_TYPES.DEPLOYABLE_DESTROYED:
+          if (e.entityKind === 'bee') this.impact(2);
           break;
 
         case EVENT_TYPES.AREA_BLAST:
           this.impact(e.impactPower ?? 4);
           break;
 
-        case EVENT_TYPES.DAMAGE:
+        case EVENT_TYPES.SKILL_HIT:
           if (e.kind === 'portal_beam') this.impact(5);
           else if (e.kind === 'magnet_outbound') this.impact(3);
           else if (e.kind === 'magnet_return') this.impact(4);
-          else if (e.kind === 'ember_burn') this.impact(2);
+          else if (e.kind === 'ember_burn' || e.kind === 'wind_gust') this.impact(2);
           break;
 
         default:
+          if (e.type === EVENT_TYPES.BREW_THROW && e.mixed) break;
           if (EXPANSION_CAST_EVENTS.has(e.type)) {
             const heavy =
               e.type === EVENT_TYPES.DICE_JACKPOT ||

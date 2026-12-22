@@ -75,6 +75,12 @@ function hurt(ctx, target, amount, opts) {
 
   // 无敌偏转（狂战不屈窗口）或已阵亡：伤害无效。
   if (!target.alive || target.hp <= 0) return 0;
+  // 技能命中独立于实际扣血。护盾全吸收和无敌偏转仍保留命中位置。
+  if (opts.reportHit && amount > 0 && source) {
+    emit('skill_hit', {
+      sourceId: source.id, targetId: target.id, kind, x: target.x, y: target.y,
+    });
+  }
   if (furyActive(ctx, target)) {
     if (amount > 0) {
       emit('invulnerable_deflect', {

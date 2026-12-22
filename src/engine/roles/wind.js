@@ -52,7 +52,7 @@ export function processGusts(ctx) {
           ? GUST_SECONDARY_DAMAGE + Math.floor(ball.shield * 0.25)
           : GUST_PRIMARY_DAMAGE + Math.floor(ball.shield * 0.8),
         owner,
-        { kind: 'wind_gust' },
+        { reportHit: true, kind: 'wind_gust' },
       );
       if (!owner.alive) break;
       // 击退：存活且未冻结/未咬合/未咬人中（等价基线）
@@ -151,8 +151,8 @@ export const windPlugin = {
       primaryDamage: GUST_PRIMARY_DAMAGE,
     });
   },
-  onWallBounce() {
-    return 0;
+  onWallBounce(ball) {
+    return ball.roleState.n;
   },
   onBallCollision() {},
   onBeforeDamage() {},

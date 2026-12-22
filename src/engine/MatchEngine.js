@@ -100,7 +100,7 @@ function buildEntityCollections(ctx) {
       const progress = Number.isFinite(span) && span > 0
         ? Math.min(1, Math.max(0, (tick - record.born) / span))
         : 0;
-      return { ...record, progress };
+      return { ...record, progress: record.progress ?? progress };
     });
   }
   return result;

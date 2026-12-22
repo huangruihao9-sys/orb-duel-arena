@@ -19,12 +19,43 @@ const PLAY_BUTTON_LABELS = Object.freeze({
 const PLAY_ICON_PATH = 'M6 4l13 8-13 8z';
 const PAUSE_ICON_PATH = 'M5 4h4v16H5zM15 4h4v16h-4z';
 
-function escapeHtml(text) {
-  return String(text ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+// 与角色的纯文本 telemetry 共用文案，只强调基线中的数值或控制状态。
+const VALUE_PATTERNS = {
+  sword: /攻击 (\d+)$/,
+  vampire: /吸血中? (\d+ 秒)/,
+  shield: /护盾 (\d+)/,
+  portal: /传送门 (\d+)/,
+  garden: /荆棘 (\d+)/,
+};
+const COOLDOWNS = new Set(['frost', 'lightning', 'charm', 'gravity', 'wind', 'rock', 'magnet', 'time']);
+
+function renderStatus(root, el, ball, text) {
+  const st = ball.status ?? {};
+  let color;
+  if (ball.alive && ball.hp > 0) {
+    if (st.sparkTicks > 0) color = '#ffe435';
+    else if (st.frozenTicks > 0) color = '#8ceaff';
+    else if (st.charmedTicks > 0) color = '#ff9acb';
+    else if (st.pushTicks > 0) color = '#35f6e4';
+  }
+  const pattern = COOLDOWNS.has(ball.roleKey)
+    ? / (\d+(?:\.\d+)? 秒|就绪|慢充|暂停)$/
+    : VALUE_PATTERNS[ball.roleKey];
+  const match = pattern?.exec(text);
+  if (!color && !match) {
+    el.textContent = text;
+    return;
+  }
+  const strong = root.createElement('b');
+  if (color) {
+    strong.textContent = text;
+    strong.style.color = color;
+    el.replaceChildren(strong);
+  } else {
+    strong.textContent = match[1];
+    const end = match.index + match[0].length;
+    el.replaceChildren(text.slice(0, end - match[1].length), strong, text.slice(end));
+  }
 }
 
 export class HudView {
@@ -75,7 +106,7 @@ export class HudView {
     if (!ball.alive || ball.hp <= 0) return '已淘汰';
     const status = ball.status ?? {};
     if (status.sparkTicks > 0) {
-      return `带电 ${(status.sparkTicks / 120).toFixed(1)} 秒`;
+      return `⚡ 带电 ${(status.sparkTicks / 120).toFixed(1)} 秒`;
     }
     if (status.frozenTicks > 0) {
       return `冰冻 ${(Math.ceil(status.frozenTicks / 12) / 10).toFixed(1)} 秒`;
@@ -112,15 +143,18 @@ export class HudView {
       }
       const seenRole = new Map();
 
-      const parts = [];
-      if (balls.length < 2) {
-        parts.push('<time id="timer"></time>');
-      }
+      const add = (parent, tag, className = '', id = '') => {
+        const el = this.root.createElement(tag);
+        if (className) el.className = className;
+        if (id) el.id = id;
+        parent.appendChild(el);
+        return el;
+      };
+      hud.replaceChildren();
+      if (balls.length < 2) add(hud, 'time', '', 'timer');
       for (let i = 0; i < balls.length; i += 1) {
         const ball = balls[i];
-        if (i === 1) {
-          parts.push('<time id="timer"></time>');
-        }
+        if (i === 1) add(hud, 'time', '', 'timer');
         const meta = ROLE_BY_KEY[ball.roleKey];
         const baseName = meta?.name ?? ball.roleKey;
         const count = roleCounts.get(ball.roleKey) ?? 1;
@@ -132,15 +166,20 @@ export class HudView {
         const fighterClass = isRight ? 'fighter right' : 'fighter';
         const maxHp = Math.max(0, Math.round(ball.maxHp ?? 0));
 
-        parts.push(
-          `<div class="${fighterClass}" data-role="${escapeHtml(ball.roleKey)}" data-slot="${i}" style="--c:${uiColor}">` +
-            `<div class="line"><span style="color:var(--c)">${escapeHtml(displayName)}</span>` +
-            `<b><span id="h${i}"></span><em> / ${maxHp}</em></b></div>` +
-            `<div class="bar"><div id="b${i}"></div></div>` +
-            `<div class="stat" id="s${i}"></div></div>`,
-        );
+        const fighter = add(hud, 'div', fighterClass);
+        fighter.dataset.role = ball.roleKey;
+        fighter.dataset.slot = String(i);
+        fighter.style.setProperty('--c', uiColor);
+        const line = add(fighter, 'div', 'line');
+        const name = add(line, 'span');
+        name.style.color = 'var(--c)';
+        name.textContent = displayName;
+        const hp = add(line, 'b');
+        add(hp, 'span', '', `h${i}`);
+        add(hp, 'em').textContent = ` / ${maxHp}`;
+        add(add(fighter, 'div', 'bar'), 'div', '', `b${i}`);
+        add(fighter, 'div', 'stat', `s${i}`);
       }
-      hud.innerHTML = parts.join('');
     }
 
     this.lastKey = '';
@@ -173,7 +212,9 @@ export class HudView {
       const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
       const ss = String(seconds % 60).padStart(2, '0');
       const modeLabel = MODE_STATUS_LABELS[snapshot.mode] ?? MODE_STATUS_LABELS.ready;
-      timer.innerHTML = `${mm}:${ss}<span>${modeLabel}</span>`;
+      const mode = this.root.createElement('span');
+      mode.textContent = modeLabel;
+      timer.replaceChildren(`${mm}:${ss}`, mode);
     }
 
     for (let i = 0; i < balls.length; i += 1) {
@@ -189,7 +230,7 @@ export class HudView {
       if (barEl?.style) barEl.style.width = `${pct}%`;
 
       const statEl = this.byId(`s${i}`);
-      if (statEl) statEl.textContent = statuses[i];
+      if (statEl) renderStatus(this.root, statEl, ball, statuses[i]);
     }
 
     this.#handleModeAnnouncement(snapshot);
@@ -201,9 +242,16 @@ export class HudView {
     if (!btn) return;
     const label = PLAY_BUTTON_LABELS[mode] ?? PLAY_BUTTON_LABELS.ready;
     const path = mode === 'running' ? PAUSE_ICON_PATH : PLAY_ICON_PATH;
-    btn.innerHTML =
-      `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">` +
-      `<path style="fill:currentColor" d="${path}"/></svg>${label}`;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = this.root.createElementNS(ns, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'currentColor');
+    const icon = this.root.createElementNS(ns, 'path');
+    icon.setAttribute('fill', 'currentColor');
+    icon.setAttribute('d', path);
+    svg.appendChild(icon);
+    btn.replaceChildren(svg, label);
     btn.setAttribute?.('aria-label', label);
   }
 

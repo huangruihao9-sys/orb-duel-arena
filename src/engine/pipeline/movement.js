@@ -108,18 +108,8 @@ export function moveBalls(ctx) {
       continue;
     }
 
-    // 建筑师短墙检查：任一其他存活球的 resolveBarriers 反弹即视为撞墙
-    let barrier = null;
-    for (const other of state.balls) {
-      if (other === ball || !other.alive) continue;
-      const plugin = state.plugins[other.roleKey];
-      if (!plugin.resolveBarriers) continue;
-      const hit = plugin.resolveBarriers(ball, null, ctx);
-      if (hit) {
-        barrier = hit;
-        break;
-      }
-    }
+    // resolveBarriers 内部已遍历所有建筑师和墙体，每颗移动球仅调用一次。
+    const barrier = state.plugins.builder?.resolveBarriers?.(ball, null, ctx) ?? null;
     let wall = barrier !== null;
     if (!ball.alive) continue;
 

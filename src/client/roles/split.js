@@ -33,7 +33,7 @@ export const plugin = Object.freeze({
 
   drawBody(ctx, frame) {
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.split.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.split.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
     ctx.rotate(t);
@@ -50,7 +50,7 @@ export const plugin = Object.freeze({
   drawEntity(ctx, frame) {
     const { ball, snapshot, layer } = frame;
     if (!ball) return;
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.split.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.split.accent;
 
     if (layer === 'L3a') {
       const subOrbs = snapshot?.entities?.subOrbs ?? [];

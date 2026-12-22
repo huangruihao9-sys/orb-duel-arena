@@ -277,7 +277,7 @@ function buildAll25BallsSnapshot(mode = 'running') {
   });
 }
 
-function buildAll76ProtocolEvents() {
+function buildAll78ProtocolEvents() {
   const tick = 360;
   const payloads = {
     round_start: { tick, ballCount: 25 },
@@ -344,7 +344,7 @@ function buildAll76ProtocolEvents() {
     rage_charge: { tick, ballId: 22, targetId: 1, bonusDamage: 10 },
     rage_slash: { tick, ballId: 22, targetId: 1, x: 200, y: 200, angle: 0.5, damage: 12, heal: 3 },
     rage_undying: { tick, ballId: 22, hpLeft: 1, invulnerableTicks: 360 },
-    brew_throw: { tick, ballId: 23, eid: 14, reagentIndex: 0, x: 420, y: 410 },
+    brew_throw: { tick, mixed: false, ballId: 23, eid: 14, reagentIndex: 0, x: 420, y: 410 },
     brew_mix: { tick, ballId: 23, aEid: 24, bEid: 14, mixKind: 'red_blue', x: 420, y: 410 },
     builder_wall_place: { tick, ballId: 24, eid: 20, wallCount: 3 },
     builder_wall_shatter: { tick, ballId: 24, eid: 20, splashDamage: 10, x: 740, y: 280 },
@@ -355,6 +355,8 @@ function buildAll76ProtocolEvents() {
     magnet_turnaround: { tick, ballId: 12, eid: 20 },
     magnet_catch: { tick, ballId: 12, eid: 20 },
     time_tick: { tick, ballId: 13, remainingTicks: 60 },
+    dice_volley: { tick, ballId: 17, round: 1 },
+    skill_hit: { tick, sourceId: 1, targetId: 2, kind: 'portal_beam', x: 200, y: 120 },
     area_blast: { tick, ownerId: 23, roleKey: 'brew', x: 420, y: 410, radius: 145, variant: 'red_blue', durationTicks: 48, impactPower: 4 },
   };
 
@@ -367,9 +369,9 @@ function buildAll76ProtocolEvents() {
   });
 }
 
-test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 76 协议事件且不修改输入', () => {
+test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 78 协议事件且不修改输入', () => {
   const snapshot = deepFreeze(buildAll25BallsSnapshot('running'));
-  const events = Object.freeze(buildAll76ProtocolEvents());
+  const events = Object.freeze(buildAll78ProtocolEvents());
 
   const { MockAudioContext, started } = createMockAudioContext();
   const prevAudio = globalThis.AudioContext;
@@ -410,7 +412,7 @@ test('ClientVfxStore / AudioConsumer / FeedbackConsumer 消费全部 76 协议�
     audio.consume([bounceEv, bounceEv, bounceEv], snapshot);
     assert.equal(started.length, voicesBefore, 'duplicate bounce within 40ms should be throttled');
 
-    // VFX 与 Feedback 消费全部 76 事件
+    // VFX 与 Feedback 消费全部 78 事件
     vfx.recordSnapshot(snapshot);
     vfx.consume(events, snapshot);
     feedback.consume(events, snapshot);
@@ -475,7 +477,7 @@ test('ArenaRenderer 8 层渲染覆盖 25 角色与 18 类实体，零 DOM 访问
 
     const vfx = new ClientVfxStore({ seed: 99, visualFlags: flags });
     const snapshot = deepFreeze(buildAll25BallsSnapshot('running'));
-    const events = buildAll76ProtocolEvents();
+    const events = buildAll78ProtocolEvents();
     vfx.recordSnapshot(snapshot);
     vfx.consume(events, snapshot);
     vfx.addShake(5);

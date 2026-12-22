@@ -91,6 +91,8 @@ export const EVENT_TYPES = Object.freeze({
   MAGNET_TURNAROUND: 'magnet_turnaround',
   MAGNET_CATCH: 'magnet_catch',
   TIME_TICK: 'time_tick',
+  DICE_VOLLEY: 'dice_volley',
+  SKILL_HIT: 'skill_hit',
   AREA_BLAST: 'area_blast',
 });
 
@@ -210,7 +212,7 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   rage_charge: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', bonusDamage: 'number' }),
   rage_slash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', x: 'number', y: 'number', angle: 'number', damage: 'number', heal: 'number' }),
   rage_undying: Object.freeze({ tick: 'number', ballId: 'number', hpLeft: 'number', invulnerableTicks: 'number' }),
-  brew_throw: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', reagentIndex: 'number', x: 'number', y: 'number' }),
+  brew_throw: Object.freeze({ mixed: 'boolean', tick: 'number', ballId: 'number', eid: 'number', reagentIndex: 'number', x: 'number', y: 'number' }),
   brew_mix: Object.freeze({ tick: 'number', ballId: 'number', aEid: 'number', bEid: 'number', mixKind: 'string', x: 'number', y: 'number' }),
   builder_wall_place: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', wallCount: 'number' }),
   builder_wall_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', splashDamage: 'number', x: 'number', y: 'number' }),
@@ -223,6 +225,8 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   magnet_turnaround: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number' }),
   magnet_catch: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number' }),
   time_tick: Object.freeze({ tick: 'number', ballId: 'number', remainingTicks: 'number' }),
+  dice_volley: Object.freeze({ tick: 'number', ballId: 'number', round: 'number' }),
+  skill_hit: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', kind: 'string', x: 'number', y: 'number' }),
   area_blast: Object.freeze({ tick: 'number', ownerId: ['number', 'null'], roleKey: 'string', x: 'number', y: 'number', radius: 'number', variant: 'string', durationTicks: 'number', impactPower: 'number' }),
 });
 

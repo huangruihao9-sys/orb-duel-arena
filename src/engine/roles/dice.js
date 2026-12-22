@@ -69,6 +69,7 @@ function jackpot(ctx, ball, rs) {
 function goldRush(ctx, ball, rs) {
   const round = CROWN_VOLLEY_DELAY_TICKS.indexOf(ctx.tick - rs.jackAt);
   if (round < 0) return;
+  ctx.emit('dice_volley', { ballId: ball.id, round });
   for (const target of othersOf(ball, ctx.state)) {
     const angle = Math.atan2(target.y - ball.y, target.x - ball.x)
       + (round - 1) * CROWN_VOLLEY_ANGLE_OFFSET;
@@ -155,7 +156,7 @@ export const dicePlugin = {
         case 5: {
           // 偷取：随机存活球 17×m 伤，实际损失等量回血（等价基线 restore(hit(...))）
           const victim = ctx.pickRandom(others);
-          const dealt = ctx.hit(ball, victim, STEAL_DAMAGE * multiplier, { kind: 'dice_steal' });
+          const dealt = ctx.hit(ball, victim, STEAL_DAMAGE * multiplier, { reportHit: true, kind: 'dice_steal' });
           ctx.heal(ball, dealt, 'dice_steal');
           break;
         }

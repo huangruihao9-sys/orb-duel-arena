@@ -28,7 +28,7 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     const t = frame.time ?? frame.snapshot?.elapsed ?? 0;
     const s = Math.sin(6 * t);
-    const accent = frame.palette?.accent ?? ROLE_PALETTE.puppet.accent;
+    const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.puppet.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
     ctx.rotate(0.13 * s);

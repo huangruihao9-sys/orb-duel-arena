@@ -130,6 +130,7 @@ export const brewPlugin = {
       const splashY = target.y;
       ctx.cast(ball);
       ctx.emit('brew_throw', {
+        mixed: Boolean(prev),
         ballId: ball.id,
         eid: bottleEid,
         reagentIndex: type,

@@ -114,16 +114,6 @@ export const plugin = Object.freeze({
       }
     }
   },
-
-  drawOverlay(ctx, frame) {
-    const { ball } = frame;
-    if (!ball?.alive) return;
-    const face = ball.telemetry?.face;
-    const rem = ball.telemetry?.rollTicksRemaining;
-    if (face != null && rem != null && rem > 470 && rem < 600) {
-      drawDie(ctx, ball.x, ball.y - 53, face, 16);
-    }
-  },
 });
 
 export default plugin;
