@@ -1,0 +1,159 @@
+/* Rules & role reference dialog (3-part flex modal with scrollable #role-list) */
+#rules {
+  width: min(520px, 94vw);
+  max-height: min(86dvh, 720px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.72);
+}
+
+#rules[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  flex: none;
+  background: #17181c;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rules-head h2,
+#rules > h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+#rules > h2 {
+  padding: var(--space-4) var(--space-5);
+  flex: none;
+  background: #17181c;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rules-head button[data-close] {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+}
+
+#rules p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.rules-intro,
+#rules > p {
+  padding: var(--space-3) var(--space-5);
+  flex: none;
+}
+
+.rules-intro {
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+#role-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  padding: var(--space-3) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+#role-list p,
+#role-list .role-item {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+#role-list b {
+  font-weight: 700;
+}
+
+.rules-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  flex: none;
+  background: #17181c;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rules-foot p {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.rules-foot .primary {
+  height: 42px;
+  padding: 0 var(--space-6);
+  flex: none;
+}
+
+/* Fallback layout when button.primary is a direct child of #rules */
+#rules > button.primary {
+  flex: none;
+  width: calc(100% - var(--space-5) * 2);
+  height: 44px;
+  margin: var(--space-3) var(--space-5) var(--space-4);
+}
+
+@media (max-width: 680px) {
+  #rules {
+    width: 96vw;
+    max-height: 92dvh;
+    border-radius: var(--radius-lg);
+  }
+
+  .rules-head,
+  #rules > h2,
+  .rules-intro,
+  #rules > p,
+  #role-list,
+  .rules-foot {
+    padding-inline: var(--space-3);
+  }
+
+  .rules-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rules-foot .primary {
+    width: 100%;
+  }
+
+  #rules > button.primary {
+    width: calc(100% - var(--space-3) * 2);
+    margin-inline: var(--space-3);
+  }
+}
