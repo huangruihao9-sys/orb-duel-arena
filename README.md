@@ -1,100 +1,224 @@
-# 小球对决 · Orb Duel
+# 小球对决 · Orb Duel Arena（电子斗蛐蛐）
 
-[在线游玩](https://sakura2205.github.io/orb-duel/)
+[在线游玩](https://huangruihao9-sys.github.io/orb-duel-arena/) · [玩法介绍](#玩法介绍) · [角色图鉴](#角色介绍) · [编码标准](#编码标准与工程规范)
 
-在黑底白框的竞技场里，选择两到八名角色自动对战。小球从随机位置沿随机方向出发，最后存活者获胜。可以调整场地比例、尺寸和播放速度。按空格暂停或继续，点击「?」查看当前角色说明。
-
-点击「选角与设置」，将鼠标停在角色卡上查看实战小球、属性和循环技能演示。每个角色的技能效果会轮播。点击效果按钮可单独循环展示，点「轮播」恢复自动切换。点击「重播」可以重新查看当前技能。点击角色卡锁定预览，再点空位才会上场。再次点击同一角色可解除锁定，点击其他角色可切换锁定。上场后恢复悬停预览。换人时先点 × 腾出空位。战斗位可以留空或重复使用同一角色，至少保留两名。横屏和竖屏切换场地的宽高方向，支持自定义尺寸。
-
-项目使用原生 JavaScript ES 模块、Canvas 2D 和 Web Audio。没有运行时依赖，也没有构建步骤。
-
-## Fork 后第一次运行
-
-1. 在 GitHub 上 Fork 本仓库，克隆自己的副本。把下面的 YOUR_NAME 换成你的用户名。
-2. 使用 Node.js 20 或更高版本，进入仓库根目录运行以下命令。无需执行 `npm install`。
+零外部依赖的原生 ESM + Canvas 2D + Web Audio 2～8 球自动对战竞技场：前后端（内核与表现）彻底解耦、可确定性无头模拟、25 角色插件化可扩容。
 
 ```sh
-git clone https://github.com/YOUR_NAME/orb-duel.git
-cd orb-duel
-npm start
+git clone https://github.com/huangruihao9-sys/orb-duel-arena.git
+cd orb-duel-arena
+npm start        # 打开 http://127.0.0.1:8080/（Node >= 20，无需 npm install）
 ```
 
-打开 [本地游戏](http://127.0.0.1:8080/)。改完源码后刷新页面即可，按 Ctrl+C 停止服务。端口冲突时可设置环境变量 `PORT`。浏览器会限制从 `file://` 加载 ES 模块，请通过 HTTP 访问。
+全量工程门禁验证（语法检查 + 分层依赖审计 + 全部 96 项测试，测试全程无头、不需要浏览器）：
 
-## 怎么分工
+```sh
+npm run verify
+```
 
-| 工作 | 主要文件 | 职责 |
+端口冲突时可设置环境变量 `PORT`。浏览器禁止从 `file://` 加载 ES 模块，请通过 HTTP 访问。
+
+---
+
+## 目录
+
+- [玩法介绍](#玩法介绍)
+  - [什么是「电子斗蛐蛐」](#什么是电子斗蛐蛐)
+  - [基础战斗规则与结算优先级](#基础战斗规则与结算优先级)
+  - [经典克制关系与看点举例](#经典克制关系与看点举例)
+  - [操作、设置与技能图鉴](#操作设置与技能图鉴)
+- [角色介绍](#角色介绍)
+- [编码标准与工程规范](#编码标准与工程规范)
+  - [技术栈与零依赖红线](#技术栈与零依赖红线)
+  - [分层目录与机器强制依赖红线](#分层目录与机器强制依赖红线)
+  - [模拟引擎编码标准](#模拟引擎编码标准)
+  - [前端设计与渲染编码标准](#前端设计与渲染编码标准)
+  - [三步新增第 26 个角色](#三步新增第-26-个角色插件化扩容标准)
+  - [Git 工作流、提交规范与验收门禁](#git-工作流提交规范与验收门禁)
+  - [深度文档索引](#深度文档索引)
+
+---
+
+## 玩法介绍
+
+### 什么是「电子斗蛐蛐」
+
+你不需要操作任何一颗球。开局前，你作为旁观者选定 **2～8 名角色**的出场阵容与场地规格；开战后，全程由 **120Hz 确定性物理与技能引擎**自动博弈。乐趣全在观战：看走位拉扯、机制链条、克制反制，以及最后一丝血的反杀翻盘。
+
+### 基础战斗规则与结算优先级
+
+**体碰基础规则**
+
+- 两球相撞，双方各扣 1 点生命，且**穿透护盾**直接扣血；
+- 同一对球**贴身重叠期间只结算一次**（分离后再次相撞才重新计）；
+- 碰撞/分离后有 **0.36 秒（44 tick）的再接触锁**，锁内不会重复结算；
+- 场上存活数不足 2 时进入终局状态，延迟 0.38 秒结算胜负。
+
+**完整结算优先级链**（一次接触内的处理顺序，摘自 `src/engine/pipeline/collisions.js`）：
+
+1. 剑客先手（`touchPriority >= 100`，冻结/咬合/锁定中不出手）；
+2. 体碰扣血（穿盾 1 点）与穿盾削伤；
+3. 瘟疫传染 / 狂战爪击；
+4. 冻结碎裂 / 电火花转移；
+5. 咬合、互锁与冻结分支（推离 + 心碎/盾击/咬合）；
+6. 魅心心碎打断（可打断吸血与盾击）；
+7. 壁垒盾击（双壁垒相遇时随机先手）；
+8. 吸血鬼吸附咬合。
+
+**胜负条件**：2～8 球自由混战，**最后存活的阵营/小球获胜**；底层已按 `factionId` 预留团队模式扩容位，角色插件无需任何改动即可支持未来的组队对抗。
+
+### 经典克制关系与看点举例
+
+以下对照全部对应引擎真实机制（数值见[角色图鉴](#角色介绍)）：
+
+- **先手爆发 vs 防反控场**：剑客靠叠墙涨刀（每次撞墙 +4 攻击，撞墙 5 次换菜刀直接削盾 4 点）对上壁垒的完美格挡反伤（撞墙后 0.36 秒内格挡先减免 2 点、破盾反伤最高 11）与魅心使的心碎减伤（剑客受魅惑时刀伤降低 35%）；建筑师的自建短墙也能帮剑客刷刀数。
+- **持续吸干 vs 强控打断**：吸血鬼贴身咬住每秒吸血，但霜法师叠满 3 层寒气冻住它即可断咬碎冰；时序师回溯同样能打断咬合；而狂战士首次遭受致命伤时会锁 1 血并获得 3 秒无敌，转身反杀。
+- **场地部署物反制链**：引力黑洞坍缩时吞噬附近的传送门与荆棘；岩铸巨石落点直接砸毁传送门；磁刃能割除荆棘，但磁刃本体进入黑洞会减速折返；时序师回溯会清除回溯期间新开的传送门与未成熟的种子。
+- **节目效果与混沌混战**：镜像师按 5 个复刻桶映照敌方技能，换位时还有 40% 概率减伤一半；傀儡师把两个敌人拴在一起传导伤害，拉断线时双方各吃 14 点；赌徒摇出三连大奖先得 15 盾，再弹射 28 枚弹射金币并朝每个敌人发射三轮追踪金币；炼金术士的红蓝金三色药剂两两相遇会爆炸、冻结或吸血。
+
+### 操作、设置与技能图鉴
+
+- **战斗控制**：`空格` 暂停/继续（不劫持已聚焦按钮的回车操作）；点击竞技场画布同样切换暂停态；`0.5× / 1× / 2×` 倍速；重开、全屏、音效开关，以及「命中震屏与设备振动」开关。
+- **场地配置**：横屏 / 竖屏 / 正方形切换方向，`3:2` / `2:1` 预设比例，宽高 `350–1500` 自由调节。
+- **选角与 89 段实战演示**：悬停角色卡即可预览实战演示；点击角色卡锁定，再点空位上场（战斗位可重复选角）。每个角色附独立引擎驱动的分段技能演示（共 89 段，`角色:序号` 编址），支持单段切换、自动轮播与重播。
+
+---
+
+## 角色介绍
+
+全部 **25 名角色** 100% 对齐 [src/config/catalog.js](src/config/catalog.js)（下表「核心机制与数值」为该文件 `description` 逐字转录）。引擎插件与视觉插件分别为 `src/engine/roles/<key>.js` 与 `src/client/roles/<key>.js` 下的同名文件。
+
+### 基础 13 位（ID 00–12）
+
+| ID | key | 角色 | 生命 (HP) | 定位与标签 (specialty) | 镜像复刻桶 | 核心机制与数值说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | `sword` | 剑客 | 105 | 蓄势斩 / 先手爆发 / 撞墙强化 | `none` | 优先出刀，初始攻击 1，每次撞墙 +4，每连续撞墙 4 次再额外 +1，出刀后重置。撞墙 5 次换菜刀，额外削掉最多 4 点护盾。10 次换太刀，对目标附近 160 范围内的其他敌人造成 7 点剑气伤害。15 次换光剑，剑气范围扩大至 300，伤害提升至 14。 |
+| 1 | `vampire` | 吸血鬼 | 86 | 血之契约 / 持续吸血 / 接触触发 | restore | 咬住对手 3 秒，每次撞墙延长下次吸血 1 秒。立即吸血 1 点，之后每秒吸血，每满 3 秒单次吸血量 +1。实际伤害等量回血，溢出治疗存入血库，最多 6 点，下次咬住时优先用血库补血。 |
+| 2 | `portal` | 时空使 | 102 | 双门共鸣 / 空间封锁 / 每 3 秒布门 | `none` | 每 3 秒留下一个传送门，最多 8 个。再次进入自己的门，随机传送到另一个门，两门间产生持续 2 秒的光束，每名敌人每束只受一次 14 点伤害。敌人擦过的门会亮起共鸣光环，光束每连接一个共鸣门就额外造成 3 点伤害并消耗共鸣。 |
+| 3 | `shield` | 壁垒 | 100 | 反击壁垒 / 防守反伤 / 撞墙生成护盾 | shield | 撞墙获得 2 点护盾，上限 16。撞墙后 0.36 秒内首次用盾格挡至少 2 点技能伤害时，先减免 2 点。盾击消耗一半护盾（向上取整），造成 11 加消耗量的伤害。被击破且存活时反伤 8，每多挡一次再加 1，最高 11。距离超过 120 时反伤降至 75%。 |
+| 4 | `garden` | 荆棘师 | 106 | 荆棘绽放 / 陷阱治疗 / 4 秒播种 | restore | 每行动 4 秒播下一颗种子，0.75 秒后成熟，最多保留 6 株。敌人触碰后受到 9 点伤害，荆棘消失，自身回血 2 点。存活 6 秒后开花，触发半径从 63 扩至 77，伤害升至 12，回血升至 3。 |
+| 5 | `frost` | 霜法师 | 99 | 寒霜破碎 / 减速冰冻 / 3 层冻结 | slow | 约每 4.29 秒发射追踪最近敌人的冰晶，被吸附时蓄力速度降至 1/8。每层寒气减速 7%，击退除外。满 3 层清空寒气，冻结 1.5 秒，解冻时受到 31 点碎冰伤害。被撞碎则提前解冻，额外受到 7 点伤害。碎冰时若生命不超过 60，再追加 1 点。 |
+| 6 | `lightning` | 雷鸣者 | 97 | 连锁雷暴 / 传导爆发 / 8.2 秒雷击 | glass | 每 8.2 秒雷击最近的敌人，造成 14 点伤害并附着电火花，跳向其余敌人时造成 10 点伤害。雷击额外造成目标护盾值 3/8 的伤害。前 1.5 秒电火花只附着，金色电环变橙后撞墙引爆造成 8 点伤害。满 3.5 秒自动引爆造成 6 点伤害。撞到未带电的其他敌人可转移火花，倒计时不重置。 |
+| 7 | `charm` | 魅心使 | 104 | 心碎追逐 / 魅惑控制 / 8.5 秒魅惑 | slow | 每 8.5 秒魅惑随机对手，使其以 1.35 倍速度追逐自己 2.5 秒。追上时心碎，造成 22 点伤害并打断吸血或盾击。剑客依旧先手，受魅惑时刀伤降低 35%。若未追上，原地留下 6 秒心结，敌人离开再踏入时会被再次魅惑 1.2 秒。心碎额外造成目标护盾值 60% 的伤害。 |
+| 8 | `gravity` | 引力使 | 100 | 黑洞坍缩 / 引力牵制 / 9 秒召唤 | reverse | 每 9 秒在最近敌人附近生成黑洞，牵引半径 210 内的敌人，1.5 秒后坍缩。距中心越近伤害越高（5～24）。敌人在核心 65 范围内合计每停留 0.2 秒，坍缩伤害 +1，最多 +4。额外造成目标护盾值 80% 的伤害。吞噬附近的荆棘和传送门。解冻和心碎分别缩短 0.5 和 1.75 秒等待时间。 |
+| 9 | `wind` | 御风使 | 100 | 风轨冲击 / 击退追伤 / 4.5 秒布轨 | reverse | 移动留下约 1.8 秒的风轨。冷却 4.5 秒后风轨亮起，敌人踩中就从当地爆发环形阵风。若一直无人触发，满 8 秒从自身释放。以 2.5 倍速度击退，0.5 秒内撞墙会追加伤害。首个目标受到 9 点伤害，撞墙再受 9 点。后续目标受到 3 点，撞墙再受 2 点。命中额外造成护盾值的 80%（首个）或 25%（其余）。 |
+| 10 | `rock` | 岩铸者 | 100 | 地裂陨击 / 预判范围 / 8 秒落岩 | glass | 每 8 秒预判最近敌人的落点，0.55 秒后落下巨石。半径 65 内造成 18 点伤害，外围至 165 造成 12 点伤害，额外造成目标护盾值 60% 的伤害。砸毁附近传送门，留下 6 秒地裂，敌人离开后重新踩入触发一次 7 点余震。 |
+| 11 | `magnet` | 磁刃师 | 99 | 磁刃回旋 / 往返追击 / 6.5 秒出刃 | glass | 每 6.5 秒向最近的敌人发射磁刃，去程 12 点伤害，折返 5 点伤害，每段对每名敌人只命中一次。回程再次击中去程最后命中的敌人会触发磁锁，下一次出刃提前 1 秒。磁刃可割除荆棘，额外造成目标护盾值 95% 的伤害。进入黑洞后减速，靠近核心时提前折返。 |
+| 12 | `time` | 时序师 | 101 | 时印回溯 / 回溯治疗 / 2 秒回溯 | restore | 每 8.65 秒给随机敌人留下时印，2 秒后目标回到标记位置并恢复原方向。根据位移造成 9～21 点伤害，额外造成目标护盾值 85% 的伤害。回溯时，时序师若仍存活，恢复自己在这 2 秒内损失的全部生命。目标期间净损失的生命会再结算一次，最多 5 点。回溯打断吸血与击退，清除期间新开的传送门及未成熟的新种子。 |
+
+### 扩展 12 位（ID 13–24）
+
+| ID | key | 角色 | 生命 (HP) | 定位与标签 (specialty) | 镜像复刻桶 | 核心机制与数值说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 13 | `ember` | 焚天者 | 117 | 熔火回环 / 火径封锁 / 火径保留 5 秒 | `none` | 每 0.1 秒留下一段火焰，踩火受 7 点伤害，同一目标间隔 1.1 秒。火径交叉形成闭环时，圈内敌人再受 15 点伤害，燃尽这一圈。 |
+| 14 | `hive` | 蜂群女王 | 86 | 蜂巢追猎 / 蜂群减速 / 4 秒孵化 | slow | 每 4 秒孵出 3 只追击蜂。接触敌人蜇伤 4 点后死亡，高速迎面撞击可直接撞死蜜蜂。蜂蜜保留 2.5 秒，减速 35%。 |
+| 15 | `mirror` | 镜像师 | 102 | 碎镜复刻 / 换位反制 / 6 秒映照 | glass | 每 6 秒生成中心对称的镜像，持续 4 秒。映照最近命中自己的技能，返还部分伤害并复刻部分效果。镜像存在时首次成功换位前，每次受技能伤害有 40% 概率换位并减伤一半。镜像被撞碎或到期时射出 8 枚碎片。 |
+| 16 | `dice` | 赌徒 | 101 | 命运骰盅 / 随机爆发 / 5 秒掷骰 | shield | 1 点自损 3，2 点回血 9，3 点获盾 11，4 点发射四弹，每弹 12 点，5 点偷取随机敌人 17 血，6 点投下六枚爆骰，前两枚预判落点，每枚 10 点。连出相同点数效果翻倍，三连额外先获 15 盾，弹射 28 枚金币（每枚 4 点），再向每名敌人发射三轮追踪金币（每枚 5 点）。 |
+| 17 | `plague` | 瘟疫使 | 109 | 疫株突变 / 接触传染 / 6 秒播毒 | slow | 每 6 秒感染最近的敌人，持续 5 秒，每秒扣 3 血。接触其他敌人会传播。至少两人感染时发生变异，每秒伤害升至 4 点。 |
+| 18 | `tide` | 潮汐师 | 115 | 潮汐往复 / 全场改向 / 每 4 秒换潮 | reverse | 涨潮时浪头从左向右，退潮时反向。敌人被浪头扫中受到 9 点伤害，改变方向并加速 1 秒。自身可冲浪加速。 |
+| 19 | `puppet` | 傀儡师 | 106 | 断弦操偶 / 伤害传导 / 6 秒牵线 | `none` | 连接最近两个敌人 4 秒，一方受伤时另一方额外承受 40% 伤害，向上取整。距离过远时断线，双方各受 14 点伤害。单挑连接自己与敌人，单向传伤。弦线自然消失时对敌人造成 10 点伤害。 |
+| 20 | `split` | 分裂者 | 107 | 细胞裂变 / 分身围攻 / 生命 75% / 40% | glass | 每 4 秒本体与子球发射追踪飞胞，分别造成 7 和 3 点伤害。生命降到 75% 和 40% 时，各分出两颗携带本体生命的小球。子球独立弹射，撞敌扣 5 血并损失 2 血。6 秒后融合返还余血，本体倒下时可由存活子球接替。 |
+| 21 | `rage` | 狂战士 | 111 | 绝境狂怒 / 残血反杀 / 濒死触发 | `none` | 每 4.33 秒冲向最近的敌人。失血越多移动越快，碰撞追加 5～12 点伤害。生命低于 35% 时，狂击回复实际伤害的 30%（向上取整，最多 3 点）。首次遭受致命伤时保留 1 血，获得 3 秒无敌并冲向最近敌人。 |
+| 22 | `brew` | 炼金术士 | 101 | 三色炼成 / 药剂反应 / 每 2.5 秒投药 | restore | 依次投出红、蓝、金药，落地溅射 4 点伤害。药剂留场 12.5 秒，新药吸附 205 范围内最近的异色药剂（大场地最多 300），红蓝造成爆炸，蓝金冻结并造成伤害，金红吸取生命。 |
+| 23 | `builder` | 建筑师 | 120 | 围城工事 / 重塑战场 / 每 5 秒建墙 | glass | 沿路径建造一道短墙，自身可穿过。敌人碰墙反弹并受 10 点伤害，第三次碰撞碎裂，周围敌人受 10 点伤害。四墙集齐向中央收拢，收拢时每道墙对同一目标只造成一次碰撞伤害，最终爆破造成 14 点伤害。 |
+| 24 | `ghost` | 幽灵 | 108 | 灵界穿行 / 穿墙突袭 / 6 秒虚化 | glass | 每 6 秒虚化 2.5 秒，可穿过敌人和边界，从对侧现身。穿过敌人造成 8 点伤害，每个目标每轮一次。现形时向最近敌人射出造成 13 点伤害的灵火。 |
+
+### 镜像复刻桶（mirrorTag）对照
+
+镜像师的复刻行为由数据驱动（[catalog.js](src/config/catalog.js) 为每个角色声明 `mirrorTag`）：
+
+| 桶 | 包含角色 (ID) | 被镜像师映照时的效果 |
 | --- | --- | --- |
-| 页面和样式 | [index.html](index.html)、[styles/game.css](styles/game.css) | 页面结构、设置弹窗、移动端布局 |
-| 操作和状态栏 | [src/ui/](src/ui/) | controls 绑定事件，hud 显示血量和技能状态，dom 获取画布与控件 |
-| 角色资料 | [src/config/roster.js](src/config/roster.js) | 角色顺序、名称、颜色、初始血量、中文说明 |
-| 对战引擎 | [src/core/](src/core/) | 开局、移动、碰撞优先级、伤害和胜负 |
-| 角色机制 | [src/skills/](src/skills/) | 每个角色一个文件，维护技能判定与数值 |
-| 动画和音效 | [src/render/](src/render/)、[src/effects/](src/effects/) | 画布绘制、粒子、震动和合成音效 |
-| 测试和开发服务 | [tests/](tests/)、[tools/serve.js](tools/serve.js) | 对战回归、界面冒烟测试、本地预览 |
+| `restore` | 1 吸血鬼、4 荆棘师、12 时序师、22 炼金术士 | 复刻时恢复自身生命 |
+| `shield` | 3 壁垒、16 赌徒 | 复刻时获得护盾 |
+| `slow` | 5 霜法师、7 魅心使、14 蜂群女王、17 瘟疫使 | 复刻时减速目标 |
+| `reverse` | 8 引力使、9 御风使、18 潮汐师 | 复刻时反转目标方向 |
+| `glass` | 6 雷鸣者、10 岩铸者、11 磁刃师、15 镜像师、20 分裂者、23 建筑师、24 幽灵 | 复刻时射出玻璃碎片 |
+| `none` | 0 剑客、2 时空使、13 焚天者、19 傀儡师、21 狂战士 | 无复刻效果 |
 
-建议按功能开分支，比如 `git switch -c feat/lightning`。两个人可以分别改雷击判定和电弧绘制，先约定事件数据的字段和单位。多人新增角色时，先约好 ID，由一人合并名单、碰撞优先级和主循环的调用顺序。
+---
 
-选角菜单由 [picker.js](src/ui/picker.js) 管理。[portraits.js](src/render/portraits.js) 直接调用实战的 drawBall 生成选角缩略图，[preview.js](src/render/preview.js) 在独立对局中预设冷却与站位，再调用正式的 step 和 draw 演示技能。[scenarios.js](src/render/scenarios.js) 保存演示名称、时长和开局条件。新增角色时同步更新这三个模块及 [picker.css](styles/picker.css) 的布局。
+## 编码标准与工程规范
 
-## 角色索引
+本节是团队协作与后续 AI/贡献者的硬规范。机器可执行的部分由仓库门禁自动强制执行，人工判断的部分以此节为准。
 
-| ID | 角色 | 技能 | 绘制入口 |
-| --- | --- | --- | --- |
-| 0 | 剑客 | [sword.js](src/skills/sword.js) | [ball.js](src/render/ball.js)、[combat.js](src/render/combat.js) |
-| 1 | 吸血鬼 | [vampire.js](src/skills/vampire.js) | [ball.js](src/render/ball.js)、[combat.js](src/render/combat.js) |
-| 2 | 时空使 | [portal.js](src/skills/portal.js) | [portal.js](src/render/portal.js) |
-| 3 | 壁垒 | [shield.js](src/skills/shield.js) | [shield.js](src/render/shield.js) |
-| 4 | 荆棘师 | [garden.js](src/skills/garden.js) | [garden.js](src/render/garden.js) |
-| 5 | 霜法师 | [frost.js](src/skills/frost.js) | [frost.js](src/render/frost.js) |
-| 6 | 雷鸣者 | [lightning.js](src/skills/lightning.js) | [lightning.js](src/render/lightning.js) |
-| 7 | 魅心使 | [charm.js](src/skills/charm.js) | [charm.js](src/render/charm.js) |
-| 8 | 引力使 | [gravity.js](src/skills/gravity.js) | [gravity.js](src/render/gravity.js) |
-| 9 | 御风使 | [wind.js](src/skills/wind.js) | [wind.js](src/render/wind.js) |
-| 10 | 岩铸者 | [rock.js](src/skills/rock.js) | [rock.js](src/render/rock.js) |
-| 11 | 磁刃师 | [magnet.js](src/skills/magnet.js) | [magnet.js](src/render/magnet.js) |
-| 12 | 时序师 | [time.js](src/skills/time.js) | [time.js](src/render/time.js) |
-| 13 | 焚天者 | [ember.js](src/skills/expansion/ember.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 14 | 蜂群女王 | [hive.js](src/skills/expansion/hive.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 15 | 镜像师 | [mirror.js](src/skills/expansion/mirror.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 16 | 赌徒 | [dice.js](src/skills/expansion/dice.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 17 | 瘟疫使 | [plague.js](src/skills/expansion/plague.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 18 | 潮汐师 | [tide.js](src/skills/expansion/tide.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 19 | 傀儡师 | [puppet.js](src/skills/expansion/puppet.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 20 | 分裂者 | [split.js](src/skills/expansion/split.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 21 | 狂战士 | [rage.js](src/skills/expansion/rage.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 22 | 炼金术士 | [brew.js](src/skills/expansion/brew.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 23 | 建筑师 | [builder.js](src/skills/expansion/builder.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
-| 24 | 幽灵 | [ghost.js](src/skills/expansion/ghost.js) | [外观](src/render/expansion/insignia.js) · [特效](src/render/expansion/fields.js) |
+### 技术栈与零依赖红线
 
-新增角色的颜色、生命值、技能标签与说明在 [expansion.js](src/config/expansion.js)。[技能入口](src/skills/expansion/index.js) 初始化每个角色的独立状态，并按固定步长更新。碰撞和濒死判定分别接入 `onContact` 与 [lose](src/skills/expansion/defense.js)。[技能预览](src/render/expansion/demos.js) 使用相同的战斗逻辑，只在演示中指定骰子点数和镜像换位结果。
+- 原生 ES Modules（`package.json` 声明 `"type": "module"`），Node `>= 20`，渲染用 Canvas 2D，声音用 Web Audio；
+- **严禁引入任何外部运行时或构建依赖**：`package.json` 不设 `dependencies` / `devDependencies`，无构建步骤，改动源码后刷新页面即生效；
+- 代码格式遵循 [.editorconfig](.editorconfig)（UTF-8、LF、2 空格缩进、保留末行换行）与 [.gitattributes](.gitattributes)。
 
-## 从入口追踪一场对战
+### 分层目录与机器强制依赖红线
 
-1. [main.js](src/main.js) 绑定控件并启动动画循环。每帧按累积时间执行零到多次 `step()`，再更新状态栏、绘制画布。
-2. [state.js](src/core/state.js) 保存共享对局状态。`game.mode` 的 0、1、2、3 分别表示准备、对战、暂停、结束。逻辑步长是 1/120 秒，`tickCount` 按步计数，`elapsed` 按秒计时。
-3. [match.js](src/core/match.js) 的 `resetMatch()` 重置场地物件和小球属性。`b.v` 是角色 ID，`b.i` 是本局出场位置。同一角色可以重复出场，技能状态应保存在各自的小球或场地物件上。
-4. [step.js](src/core/step.js) 负责每步的调用顺序。[collisions.js](src/core/collisions.js) 处理接触、先手与吸附。[damage.js](src/core/damage.js) 处理护盾、反伤、治疗和解除吸附。普通碰撞各扣 1 血，持续贴身只结算一次。
-5. [scene.js](src/render/scene.js) 按图层绘制。新技能的命中和冷却应放在逻辑步里，避免不同屏幕刷新率改变结果。
-
-## 常见修改
-
-- **改血量**。调整 `roster.js` 或 `expansion.js` 的 `hp`。状态栏和角色说明自动读取该值。
-- **改技能**。例如修改雷击间隔，编辑 [lightning.js](src/skills/lightning.js) 中的 `stormTime`，单位为逻辑步。8.2 秒对应 984 步。同步更新 `roster.js` 的文字说明。壁垒的共享参数在 [config/shield.js](src/config/shield.js)。
-- **加角色**。在 `src/config/expansion.js` 和 `src/skills/expansion/index.js` 的技能表末尾追加条目，保留旧 ID。添加技能模块和初始状态，在 `step.js` 或 `collisions.js` 接入。检查 `render/scene.js` 的绘制顺序、`render/ball.js` 的外观分支、`ui/hud.js` 的 `statusText` 与 `hudKey`。按需添加音效和测试。选角菜单由名单自动生成。
-
-## 验证修改
-
-```sh
-npm test
+```text
+src/
+├── config/       # 纯静态数据与平衡表（catalog / constants / balance），零 DOM、零派生色
+├── protocol/     # 引擎与客户端共享的冻结契约（命令、73 项事件、快照、插件校验）
+├── engine/       # 确定性无头模拟（MatchEngine / rng / rules / pipeline / roles / scenarios）
+├── client/       # 浏览器表现层（design / runtime / vfx / audio / feedback / render / roles / ui）
+└── main.js       # 组合根 boot(root)
+styles/           # tokens → base → arena → picker → rules 五层样式
+tests/            # node --test 全量测试（96 项，无头运行）
+tools/            # 静态服务、语法检查、依赖审计（serve / check-syntax / check-deps）
+docs/             # 架构 / 设计 / 工程文档
 ```
 
-[对战测试](tests/battle.test.js) 覆盖持续碰撞、剑客先手、时印回血、电火花转移，并用固定随机种子跑全部单挑组合和轮换三球对战及不同朝向的 4～8 球对战，检查能否正常结束、数值是否合法。它不衡量胜率。[扩展角色测试](tests/expansion.test.js) 检查火圈、断弦、子球接替、掷骰、围城等效果。
+依赖边界由 `npm run check:deps`（[tools/check-deps.js](tools/check-deps.js)）在每次校验与 CI 中机器强制执行：
 
-[界面测试](tests/ui.test.js) 使用模拟 DOM 和 Canvas 检查启动、设置、暂停和角色绘制调用。提交前请在浏览器里再检查一次窄屏布局、真实音效、震屏和全屏操作。
+| 层 | 允许引用 | 禁止引用 | 禁止全局 / API |
+| --- | --- | --- | --- |
+| `src/config/**` | `config` | `engine`、`client` | `window`、`document`、`navigator`、`AudioContext`、`webkitAudioContext`、`CanvasRenderingContext2D`、`requestAnimationFrame` |
+| `src/protocol/**` | `config`、`protocol` | `engine`、`client` | 同上 |
+| `src/engine/**` | `config`、`protocol`、`engine` | `client` | 同上 + **裸 `Math.random(`** |
+| `src/client/**` | `config`、`protocol`、`client`、引擎公开入口（`MatchEngine.js` 与 `scenarios/**`） | 引擎内部模块（`pipeline/`、`roles/`、`rules/`、`state.js`、`rng.js`） | 无（浏览器运行时） |
+
+即：客户端只通过 `MatchEngine` 与 `scenarios` 公共 API + 协议层（快照与事件）与引擎通信，绝不触碰引擎内部。
+
+### 模拟引擎编码标准
+
+- **多实例隔离**：零全局单例 `game`、零 `withGame()`。每场对局/技能演示都是独立 `MatchEngine` 实例，持有自己的 `state`、`rng`、实体 ID 计数与事件队列，主竞技场与选角预览并发运行互不污染。
+- **统一整数时钟**：`state.tick` 是唯一权威模拟时钟（120Hz，`DT = 1/120`，每固定步 +1），派生量 `elapsed = tick / 120` 只读。禁止用浮点时间累积做核心判定（基线的 0.36 秒锁定窗即换算为 44 tick）。
+- **确定性随机**：严禁裸 `Math.random()`（`check:deps` 直接拦截）。引擎随机一律走注入的 `createRng(seed)` / `ScriptedRng`（[src/engine/rng.js](src/engine/rng.js)）；引擎代码禁止检查 `preview`/`isDemo` 之类的标志位——演示场景靠传入 `ScriptedRng` 与预置开局达成确定性结局。客户端粒子等纯装饰随机使用独立的 `vfxRng`，与引擎 RNG 彻底隔离。
+- **纯数据可序列化**：快照与状态零循环引用、零 `Set`/`Map`（`JSON.parse(JSON.stringify(snap))` 无损）。实体统一 integer `id`/`eid` 与 plain objects/arrays；`balls[]` 的唯一阵营字段是 `factionId`（禁冗余 `teamId`，校验器直接拦截）；`telemetry` 仅输出纯数值/枚举——引擎严禁拼装中文 UI 文案，展示串由 `src/client/roles/` 按遥测数据格式化；事件名全小写 `snake_case`，全部 73 项事件经 `validateEvent` 校验（12 项生命周期/基础战斗 + 31 项原 13 角色 + 30 项扩展 12 角色）。
+
+### 前端设计与渲染编码标准
+
+- **视觉基因**：保留原版黑底 `#000000` 竞技场 + 纯白 `0px` 圆角硬框 + 金黄 `#FFDB39` 街机强调色；25 名角色的徽记、头像、武器与场地特效全部为程序化矢量绘制，零外部位图/字体。
+- **五层 CSS 分工**：`tokens.css`（设计令牌）→ `base.css`（重置/排版/焦点/控件）→ `arena.css`（主视口/HUD）→ `picker.css`（选角弹窗）→ `rules.css`（规则弹窗），禁止跨层倾倒规则。**禁用 `transition: all`**；动态数字统一 `font-variant-numeric: tabular-nums` 防抖动。
+- **色板收敛**：视觉派生色与 WCAG AA 对比度计算全部收敛在 [src/client/design/palette.js](src/client/design/palette.js)（球内墨色自动取深浅、HUD 文字色对 `#15161a`/`#000000` 保证 ≥ 4.5:1），**绝不污染**纯数据层 `config/catalog.js`。
+- **Canvas 8 层渲染规范**（`L0–L7`，见 [src/client/render/](src/client/render/)）：`L0` 背景/相机（**Canvas 内部震屏**，不改 DOM transform）→ `L1` 地面区域 → `L2` 拖尾 → `L3` 实体与球体 → `L4` 弹道与近战 → `L5` 状态/连线/光环 → `L6` 浮动文字与粒子 → `L7` 对局覆盖层。渲染函数显式传 `ctx`，零全局 `C`、零 `withCanvas()`；`label()` 严禁做跨 `save/restore` 的字体缓存。
+- **性能底线**：离屏 Glow 精灵按 `(颜色, 半径档)` 缓存、渐变预计算复用、DPR 上限 `Math.min(devicePixelRatio, 2)`、头像按需生成缓存。
+- **增量特效开关**：非原版增量特效必须挂在 [src/client/design/visual-flags.js](src/client/design/visual-flags.js)（命中闪光、破盾反制光束、镜像残影、无敌偏转火花、傀儡弦震颤、重复座位角标——共 6 项，**默认全部 `false`**），未经所有者明确批准不得默认开启。
+- **交互与无障碍底线**：所有可交互元素 `:focus-visible` 金色外环；悬停效果包在 `@media (hover: hover) and (pointer: fine)` 内防触屏粘滞；支持 `prefers-reduced-motion`（并同步震屏/振动默认值）；键盘 `Space` 切换暂停时不劫持已聚焦按钮。
+
+### 三步新增第 26 个角色（插件化扩容标准）
+
+1. **元数据**：在 [src/config/catalog.js](src/config/catalog.js) 追加一条 `{ key, name, hp, color, specialty, mirrorTag, description }`。
+2. **引擎插件**：新建 [src/engine/roles/](src/engine/roles/)<key>.js 实现 `EngineRolePlugin`（`initRoleState` / `onTick` / `onWallBounce` / `onBallCollision` / `onBeforeDamage` / `onAfterDamage` / `onEliminated` / `getTelemetry`），注册进 [src/engine/roles/index.js](src/engine/roles/index.js)（经 `validateEngineRolePlugin` 校验），并在 [src/engine/scenarios/presets.js](src/engine/scenarios/presets.js) 补演示场景（`<key>:<index>` 编址）。
+3. **视觉插件**：新建 [src/client/roles/](src/client/roles/)<key>.js 实现 `ClientRoleVisualPlugin`（`formatTelemetry` / `drawBody` 等），注册进 [src/client/roles/index.js](src/client/roles/index.js)（经 `validateClientRoleVisualPlugin` 校验）。
+
+全程零改动核心管线、HUD、渲染主循环与音频消费者；注册表完整性校验（`validateRegistryCompleteness`）保证目录中每个角色都有配套插件，缺一个就在测试与启动时暴露。选角菜单、HUD 与规则弹窗由目录自动生成。
+
+### Git 工作流、提交规范与验收门禁
+
+- **分支模型**：`main` 为受保护发布主干（严禁直接 commit），仅接受绿 CI 的 PR 合并；tag `v0.1.0-baseline`（`7ce5330`）为不可变原版基线；功能/重构在独立 worktree 分支（`feat/*`、`fix/*`、`refactor/*`、`chore/*`）上进行并经 PR 合回 [refactor/phase1-foundation](https://github.com/huangruihao9-sys/orb-duel-arena/tree/refactor/phase1-foundation)。
+- **提交格式**：Conventional Commits —— `<type>(<scope>): <祈使句摘要>`，type 限 `feat | fix | refactor | docs | test | chore | ci`，按域原子提交（工程门禁、CI 工作流、文档分开提交）。
+- **合并前强制门禁**：
+  1. 本地 `npm run verify` 100% 通过：`check:syntax` + `check:deps` + `node --test` 全量 96 项测试；
+  2. GitHub Actions CI（`ubuntu-latest`，Node 20 & 22 双矩阵）执行同一命令并全绿；
+  3. 视觉/UI 改动必须过 5 视口真浏览器复检：`1440×900`、`1280×720`、`900×760`、`390×844`、`844×390`。
+- **远程策略**：推送、分支、tag、PR 一律指向 `origin`（`huangruihao9-sys/orb-duel-arena`）；`gh` 命令显式带 `--repo huangruihao9-sys/orb-duel-arena`；绝不推送 `upstream`（只读参考）。
+
+### 深度文档索引
+
+- [docs/architecture/01-foundation-plan.md](docs/architecture/01-foundation-plan.md) —— 分层架构、快照契约、事件流协议、25 角色插件生命周期与跨角色不变量。
+- [docs/design/01-design-system.md](docs/design/01-design-system.md) —— 视觉基因、CSS 令牌体系、色板与对比度、8 层渲染管线、5 视口 QA 矩阵。
+- [docs/engineering/git-workflow.md](docs/engineering/git-workflow.md) —— 远程与分支拓扑、Conventional Commits、质量门禁与并行所有权矩阵。
+
+---
 
 ## 发布自己的 GitHub Pages
 
-在 Fork 仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存。部署完成后打开 `https://YOUR_NAME.github.io/orb-duel/`，并将本文件顶部的在线链接换成自己的地址。
+在 Fork 仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存。部署完成后打开 `https://YOUR_NAME.github.io/orb-duel-arena/`，并将本文件顶部的在线链接换成自己的地址。
 
-页面使用相对路径。部署到其他静态主机时，请一起上传 `index.html`、`src/` 和 `styles/`，保留目录结构并确保服务器以 JavaScript 类型返回 `.js` 文件。
+页面使用相对路径。部署到其他静态主机时，请一起上传 `index.html`、`src/` 与 `styles/`，保留目录结构并确保服务器以 JavaScript 类型返回 `.js` 文件。

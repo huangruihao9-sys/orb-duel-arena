@@ -1,0 +1,97 @@
+// 演示场景域（阶段 2.1 引擎内核）——冻结契约（前端依赖，签名不得改动）：
+// - listScenarios(roleKey)：该角色全部场景 [{ id, roleKey, index, label, tip, durationSec }]
+// - getScenario(scenarioId)：按 id（`<roleKey>:<index>`）取场景定义
+// - buildScenarioPlan(scenarioId, seed)：引擎 loadScenario 消费的执行计划
+// - createScenarioEngine 由 MatchEngine 静态方法承载（见 MatchEngine.createScenarioEngine）。
+// 场景引擎口径：PREVIEW_ARENA 600×220、预置站位/冷却/实体、ScriptedRng（脚本耗尽后
+// 回退确定性 PRNG）、mode 直接 running（跳过 ready）；引擎内无 preview 标记。
+import { ROLE_CATALOG } from '../../config/catalog.js';
+import { SCENARIOS, SCENARIO_ARENA } from './presets.js';
+
+/** 场景定义（presets.js 的转录条目）。 */
+function assertKnownRole(roleKey) {
+  if (!ROLE_CATALOG.some((meta) => meta.key === roleKey)) {
+    throw new TypeError(`listScenarios: unknown roleKey "${roleKey}"`);
+  }
+}
+
+/** 该角色的全部演示场景（按 index 升序；契约返回字段白名单）。 */
+export function listScenarios(roleKey) {
+  assertKnownRole(roleKey);
+  return SCENARIOS
+    .filter((scenario) => scenario.roleKey === roleKey)
+    .map((scenario) => ({
+      id: scenario.id,
+      roleKey: scenario.roleKey,
+      index: scenario.index,
+      label: scenario.label,
+      tip: scenario.tip,
+      durationSec: scenario.durationSec,
+    }));
+}
+
+/** 按 id 取场景定义；不存在抛 TypeError（契约行为）。 */
+export function getScenario(scenarioId) {
+  const scenario = SCENARIOS.find((entry) => entry.id === scenarioId);
+  if (!scenario) {
+    throw new TypeError(`getScenario: unknown scenarioId "${scenarioId}"`);
+  }
+  return scenario;
+}
+
+/**
+ * 声明式 setup 翻译（presets.js 的纯数据 → 引擎操作）。
+ * - balls[i] 下标对应座位序；字段可选：x/y/vx/vy 摆位（等价基线 setupDemo 预摆 +
+ *   at() 覆盖）、hpDelta 相对扣血、shield/chill/charmerId/charmUntil/surfUntil 直设、
+ *   roleState 合并注入角色冷却计数。
+ * - entities 注入预置场地实体（spawnEntity 自动补 eid/born/life/ownerSlotIndex）。
+ */
+export function applySetup(ctx, spec) {
+  const { state } = ctx;
+  (spec?.balls ?? []).forEach((ballSpec, index) => {
+    const ball = state.balls[index];
+    if (!ball || !ballSpec) return;
+    if (ballSpec.x != null) ball.x = ballSpec.x;
+    if (ballSpec.y != null) ball.y = ballSpec.y;
+    if (ballSpec.vx != null) ball.vx = ballSpec.vx;
+    if (ballSpec.vy != null) ball.vy = ballSpec.vy;
+    if (ballSpec.hp != null) ball.hp = ballSpec.hp;
+    if (ballSpec.hpDelta != null) ball.hp = Math.max(1, ball.hp + ballSpec.hpDelta);
+    if (ballSpec.shield != null) ball.shield = ballSpec.shield;
+    if (ballSpec.chill != null) ball.chill = ballSpec.chill;
+    if (ballSpec.charmerId != null) ball.charmerId = ballSpec.charmerId;
+    if (ballSpec.charmUntil != null) ball.charmUntil = ballSpec.charmUntil;
+    if (ballSpec.surfUntil != null) ball.surfUntil = ballSpec.surfUntil;
+    Object.assign(ball.roleState, ballSpec.roleState ?? {});
+  });
+  for (const [collection, list] of Object.entries(spec?.entities ?? {})) {
+    for (const fields of list ?? []) {
+      ctx.spawnEntity(collection, { kind: collection.slice(0, -1), ...fields });
+    }
+  }
+}
+
+/**
+ * 构建引擎 loadScenario 执行计划：
+ * - width/height：预览场地 600×220
+ * - seats：主角 + 对手（opponents 按 roleKey 展开，FFA 各自独立阵营）
+ * - rngScript：ScriptedRng 脚本序列（影响断言的关键 roll；其余走 fallback PRNG）
+ * - setup(ctx)：预置站位/冷却/实体（声明式数据经 applySetup 翻译，等价基线 demo setup）
+ * - initialTick：需要历史 tick 的场景（如布门的 300 / 时序清除的 210）
+ */
+export function buildScenarioPlan(scenarioId, seed) {
+  const scenario = getScenario(scenarioId);
+  const seats = [
+    { roleKey: scenario.roleKey },
+    ...scenario.opponents.map((roleKey) => ({ roleKey })),
+  ];
+  return {
+    width: SCENARIO_ARENA.width,
+    height: SCENARIO_ARENA.height,
+    seats,
+    seed,
+    rngScript: scenario.rngScript ?? [],
+    setup: scenario.setup ? (ctx) => applySetup(ctx, scenario.setup) : undefined,
+    initialTick: scenario.initialTick ?? 0,
+  };
+}

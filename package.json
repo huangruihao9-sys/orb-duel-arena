@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "start": "node tools/serve.js"
+    "start": "node tools/serve.js",
+    "check:syntax": "node tools/check-syntax.js",
+    "check:deps": "node tools/check-deps.js",
+    "verify": "npm run check:syntax && npm run check:deps && npm test"
   },
   "engines": {
     "node": ">=20"

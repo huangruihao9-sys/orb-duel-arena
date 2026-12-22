@@ -1,0 +1,167 @@
+// 纯净对局状态工厂（阶段 2.1 引擎内核）。
+// 彻底取代基线 src/core/state.js 的全局单例 game / withGame：
+// 每个 MatchEngine 实例持有独立的 state 对象，纯整数 tick 时钟 + 纯 ID 可序列化。
+import {
+  BALL_RADIUS,
+  BASE_SPEED,
+  DEFAULT_ARENA_WIDTH,
+  DEFAULT_ARENA_HEIGHT,
+} from '../config/constants.js';
+import {
+  SPAWN_ATTEMPTS,
+  SPAWN_GAP_RATIO_LARGE_PARTY,
+  SPAWN_GAP_RATIO_SMALL_PARTY,
+  SPAWN_LARGE_PARTY_MIN,
+  SPAWN_PAD_EXTRA,
+} from '../config/balance.js';
+import { ENTITY_COLLECTIONS } from '../protocol/snapshot.js';
+import { ROLE_BY_KEY } from '../config/catalog.js';
+
+/** 场地实体集合骨架：全部为纯记录数组（与 protocol ENTITY_COLLECTIONS 一一对应）。 */
+export function createEntityCollections() {
+  return Object.fromEntries(ENTITY_COLLECTIONS.map((kind) => [kind, []]));
+}
+
+/**
+ * 出生点布局（等价复刻基线 match.js spawnPoints，随机源改为注入 rng）。
+ * 前 SPAWN_ATTEMPTS 次在场地内随机撒点（保持最小间距），失败后按圆环均分兜底。
+ */
+export function spawnPoints(count, width, height, rng) {
+  const pad = BALL_RADIUS + SPAWN_PAD_EXTRA;
+  const gap = Math.max(
+    4 * BALL_RADIUS,
+    Math.min(width, height) * (count > SPAWN_LARGE_PARTY_MIN - 1
+      ? SPAWN_GAP_RATIO_LARGE_PARTY
+      : SPAWN_GAP_RATIO_SMALL_PARTY),
+  );
+  const pts = [];
+  for (let i = 0; i < SPAWN_ATTEMPTS && pts.length < count; i++) {
+    const x = pad + rng.next() * (width - 2 * pad);
+    const y = pad + rng.next() * (height - 2 * pad);
+    if (pts.every((p) => Math.hypot(p.x - x, p.y - y) >= gap)) pts.push({ x, y });
+  }
+  if (pts.length === count) return pts;
+  const angle = rng.next() * 2 * Math.PI;
+  return Array.from({ length: count }, (_, i) => {
+    const a = angle + (i * 2 * Math.PI) / count;
+    return {
+      x: width / 2 + (width / 2 - pad) * Math.cos(a),
+      y: height / 2 + (height / 2 - pad) * Math.sin(a),
+    };
+  });
+}
+
+/** 开战弹射：全部球按注入 rng 随机方向以 BASE_SPEED 弹出（等价基线 randomLaunch）。 */
+export function randomLaunch(state) {
+  for (const ball of state.balls) {
+    const angle = state.rng.next() * 2 * Math.PI;
+    ball.vx = BASE_SPEED * Math.cos(angle);
+    ball.vy = BASE_SPEED * Math.sin(angle);
+  }
+}
+
+/** 内部球体工厂：状态 untilTick 用绝对 tick 表达，快照时映射为剩余计数。 */
+function createBall(seat, slotIndex, id, position, plugin) {
+  const meta = ROLE_BY_KEY[seat.roleKey];
+  return {
+    id,
+    slotIndex,
+    roleKey: seat.roleKey,
+    factionId: seat.factionId ?? `f${slotIndex}`,
+    x: position.x,
+    y: position.y,
+    vx: 0,
+    vy: 0,
+    radius: BALL_RADIUS,
+    hp: meta.hp,
+    maxHp: meta.hp,
+    shield: 0,
+    alive: true,
+    facingAngle: 0,
+    roleState: {},
+    trail: [],
+    // 碰撞锁定窗口：键为对方球 id（44 tick 后自然过期）
+    lockUntil: {},
+    // 本轮重叠已结算标记：键为对方球 id（分离后清除）
+    touchIds: {},
+    // 护盾通用计数（任何持盾球累计；反伤奖励仅壁垒读取）
+    blocks: 0,
+    blockAtTick: -1,
+    guardTick: -1,
+    breakAtTick: -1,
+    // 电火花（引擎级状态；快照 sparkTicks 镜像）
+    spark: null,
+    // 击退（御风阵风；快照 pushTicks 镜像）
+    push: null,
+    // 各类状态 untilTick（快照映射为剩余计数）
+    stasisUntil: -1,
+    slowUntil: -1,
+    surfUntil: -1,
+    phaseUntil: -1,
+    charmUntil: -1,
+    charmerId: null,
+    furyUntil: -1,
+    // 咬合关系（吸血鬼 bite）：引擎级双向 id，快照 grappleTargetId/grappledById 镜像
+    grappleTargetId: null,
+    grappledById: null,
+    // 寒气（霜法）：层数 0~3 + 过期绝对 tick（每层 -7% 移速）
+    chill: 0,
+    chillUntil: -1,
+    // 瘟疫侵蚀镜像（plague 插件维护；快照 plagueTicks）
+    plagueTicks: 0,
+    // 血库（吸血鬼溢出存血，任何球可持有；上限 BLOOD_RESERVE_MAX）
+    reserve: 0,
+    // 冻结：倒计时 tick（被撞碎时置 1 提前解冻）
+    frozenTicks: 0,
+    fractured: false,
+    freezeCasterId: null,
+    // 击杀归因：最后一个伤害来源球 id
+    lastKillerId: null,
+  };
+}
+
+/**
+ * 创建全新对局状态骨架（球体由 spawnBalls 按座位生成，roleState 由插件初始化）。
+ * 纯工厂：不触碰任何模块级可变量。
+ */
+export function createMatchState({
+  width = DEFAULT_ARENA_WIDTH,
+  height = DEFAULT_ARENA_HEIGHT,
+  rng,
+  plugins,
+}) {
+  return {
+    width,
+    height,
+    tick: 0,
+    mode: 'ready',
+    winnerFactionId: null,
+    winnerBallId: null,
+    isDraw: false,
+    rng,
+    plugins,
+    nextBallId: 1,
+    nextEid: 1,
+    balls: [],
+    entities: createEntityCollections(),
+    // 傀儡延迟传伤队列（步末统一结算，防递归）
+    transfers: [],
+  };
+}
+
+/**
+ * 按座位生成球体：随机出生点（消耗 rng）→ 初始化球体 → 插件 initRoleState。
+ * 必须在 ctx 构造完成后调用（插件初始化可能需要 ctx）。
+ */
+export function spawnBalls(state, seats, ctx) {
+  const positions = spawnPoints(seats.length, state.width, state.height, state.rng);
+  state.balls = seats.map((seat, slotIndex) => {
+    const plugin = state.plugins[seat.roleKey];
+    const ball = createBall(seat, slotIndex, state.nextBallId, positions[slotIndex], plugin);
+    state.nextBallId += 1;
+    // 插件契约：initRoleState 返回角色状态对象（返回式，全 25 插件一致）
+    ball.roleState = plugin.initRoleState(ball, ctx);
+    return ball;
+  });
+  return state.balls;
+}

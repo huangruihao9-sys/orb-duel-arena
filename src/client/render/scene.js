@@ -1,0 +1,630 @@
+// 8 层确定性 Canvas 2D 渲染管线（L0–L7，零 DOM 读取、零 canvas.style 写入、零快照修改）。
+import { BALL_RADIUS, TICK_HZ } from '../../config/constants.js';
+import { ROLE_BY_KEY } from '../../config/catalog.js';
+import { TRAIL_LENGTH } from '../../config/balance.js';
+import { ROLE_PALETTE, getRolePalette } from '../design/palette.js';
+import { DEFAULT_VISUAL_FLAGS } from '../design/visual-flags.js';
+import { RoleVisualRegistry } from '../roles/index.js';
+import { SpriteCache } from './sprites.js';
+import {
+  TAU,
+  circle,
+  ring,
+  line,
+  linePt,
+  poly,
+  label,
+  drawCrystal,
+  drawHeart,
+  drawDie,
+} from './primitives.js';
+
+const L3A_DEPLOYABLE_ROLES = new Set(['builder', 'split', 'mirror', 'hive']);
+const GOLD = '#ffdb39';
+const BLUE = '#56caff';
+const YELLOW = '#ffe435';
+const PINK = '#ff78be';
+const CYAN = '#35f6e4';
+const SPARK_TOTAL_TICKS = 420;
+const SPARK_HOT_TICKS = 240;
+const CHARM_LIFE_TICKS = 300;
+const OVERHEAD_FLIP_Y = 76;
+
+function resolveTargetAngle(ball, aliveBalls) {
+  let target = null;
+  const grappleId = ball.status?.grappleTargetId ?? ball.status?.grappledById;
+  if (grappleId != null) {
+    target = aliveBalls.find((b) => b.id === grappleId) ?? null;
+  }
+  if (!target) {
+    let bestDist = Infinity;
+    for (const other of aliveBalls) {
+      if (other.id === ball.id) continue;
+      if (other.factionId === ball.factionId && aliveBalls.some((b) => b.factionId !== ball.factionId)) {
+        continue;
+      }
+      const d = Math.hypot(other.x - ball.x, other.y - ball.y);
+      if (d < bestDist) {
+        bestDist = d;
+        target = other;
+      }
+    }
+  }
+  return target ? Math.atan2(target.y - ball.y, target.x - ball.x) : (ball.facingAngle ?? 0);
+}
+
+function drawClampedOverheadStack(ctx, ball, snapshot, vfx, time, skipDice) {
+  const st = ball.status ?? {};
+  const flipDown = ball.y < OVERHEAD_FLIP_Y;
+  const dir = flipDown ? 1 : -1;
+  let offset = 46;
+
+  const allocY = (step = 24) => {
+    const y = ball.y + dir * offset;
+    offset += step;
+    return Math.max(16, Math.min(snapshot.height - 16, y));
+  };
+
+  // 1. 霜法师寒气层数（3 枚菱形冰晶）
+  if (st.chillStacks > 0) {
+    const y = allocY(22);
+    for (let i = 0; i < 3; i++) {
+      drawCrystal(ctx, ball.x + (i - 1) * 13, y, 8, i < st.chillStacks ? BLUE : '#304661');
+    }
+  }
+
+  // 2. 魅惑头顶跳动红心
+  if (st.charmedTicks > 0) {
+    const y = allocY(26);
+    drawHeart(ctx, ball.x, y, 13 + 2 * Math.sin(10 * time), PINK);
+  }
+
+  // 3. 雷鸣者电火花倒计时胶囊
+  if (st.sparkTicks > 0) {
+    const y = allocY(28);
+    const hot = st.sparkTicks <= SPARK_HOT_TICKS;
+    const x = Math.max(49, Math.min(snapshot.width - 49, ball.x));
+    ctx.save();
+    ctx.fillStyle = '#191604';
+    ctx.fillRect(x - 47, y - 12, 94, 25);
+    label(
+      ctx,
+      `${hot ? '触墙爆 ' : '带电 '}${(st.sparkTicks / TICK_HZ).toFixed(1)}`,
+      x,
+      y,
+      YELLOW,
+      16,
+    );
+    ctx.restore();
+  }
+
+  // 4. 赌徒掷骰头顶骰子（避免与 dice 插件重复绘制）
+  if (!skipDice) {
+    const roll = vfx?.diceRolls?.get?.(ball.id);
+    if (roll && Number.isFinite(roll.face)) {
+      const y = allocY(28);
+      drawDie(ctx, ball.x, y, roll.face, 16);
+    }
+  }
+}
+
+export class ArenaRenderer {
+  constructor({
+    canvas = null,
+    ctx = null,
+    registry = RoleVisualRegistry,
+    palette = ROLE_PALETTE,
+    visualFlags = DEFAULT_VISUAL_FLAGS,
+    sprites,
+  } = {}) {
+    this.canvas = canvas;
+    this.ctx = ctx ?? canvas?.getContext?.('2d') ?? null;
+    this.registry = registry;
+    this.palette = palette;
+    this.visualFlags = visualFlags;
+    this.sprites = sprites ?? new SpriteCache();
+  }
+
+  draw(snapshot, vfxStore = null, { motionEnabled = true } = {}) {
+    const ctx = this.ctx;
+    if (!ctx || !snapshot) return;
+
+    const width = snapshot.width || 1000;
+    const height = snapshot.height || 520;
+    const time = vfxStore?.viewTime > 0 ? vfxStore.viewTime : (snapshot.elapsed ?? 0);
+    const balls = Array.isArray(snapshot.balls) ? snapshot.balls : [];
+    const aliveBalls = balls.filter((b) => b.alive && b.hp > 0);
+    const ballsById = new Map();
+    const roleCounts = new Map();
+    for (const b of balls) {
+      ballsById.set(b.id, b);
+      roleCounts.set(b.roleKey, (roleCounts.get(b.roleKey) ?? 0) + 1);
+    }
+
+    const makeFrame = (ball, extra = {}) => {
+      const rolePalette = this.palette?.[ball.roleKey] ?? getRolePalette(ball.roleKey);
+      return {
+        ball,
+        snapshot,
+        palette: this.palette,
+        rolePalette,
+        time,
+        vfx: vfxStore,
+        sprites: this.sprites,
+        visualFlags: this.visualFlags,
+        duplicateSeat: (roleCounts.get(ball.roleKey) ?? 0) > 1,
+        ...extra,
+      };
+    };
+
+    // ── L0: 背景清屏与画布内相机震屏（不改 DOM transform）─────────────────
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    const shake = vfxStore?.getShakeOffset?.(motionEnabled, snapshot.mode === 'paused') ?? {
+      x: 0,
+      y: 0,
+    };
+    if (shake.x || shake.y) {
+      ctx.translate(shake.x, shake.y);
+    }
+
+    // ── L1: 地面持续区域与预警标记 ──────────────────────────────────────
+    for (const ball of aliveBalls) {
+      const plugin = this.registry?.get?.(ball.roleKey);
+      if (plugin?.drawUnderlay) {
+        plugin.drawUnderlay(ctx, makeFrame(ball, { layer: 'L1' }));
+      }
+    }
+
+    // ── L2: 24 点球体拖尾、击退速度线（在拖尾之上）、镜像对称虚线 ────────
+    this.#drawTrailsAndMotion(ctx, aliveBalls, snapshot, vfxStore, time);
+
+    // ── L3a: 实体召唤物与障碍（墙、子球、镜像分身、蜜蜂）────────────────
+    for (const ball of aliveBalls) {
+      if (!L3A_DEPLOYABLE_ROLES.has(ball.roleKey)) continue;
+      const plugin = this.registry?.get?.(ball.roleKey);
+      if (plugin?.drawEntity) {
+        plugin.drawEntity(ctx, makeFrame(ball, { layer: 'L3a' }));
+      }
+    }
+
+    // ── L3b: 25 角色本体（普通球体 → topPassWhen 置顶球体如吸血鬼）────────
+    const normalPass = [];
+    const topPass = [];
+    for (const ball of aliveBalls) {
+      const plugin = this.registry?.get?.(ball.roleKey);
+      if (plugin?.topPassWhen?.(ball)) topPass.push({ ball, plugin });
+      else normalPass.push({ ball, plugin });
+    }
+    for (const list of [normalPass, topPass]) {
+      for (const { ball, plugin } of list) {
+        const angle = plugin?.needsTargetAngle
+          ? resolveTargetAngle(ball, aliveBalls)
+          : (ball.facingAngle ?? 0);
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        if (plugin?.drawBody) {
+          plugin.drawBody(ctx, makeFrame(ball, { angle, layer: 'L3b' }));
+        } else {
+          const rp = getRolePalette(ball.roleKey);
+          circle(ctx, 0, 0, ball.radius || BALL_RADIUS, rp.bodyFill);
+          label(ctx, String(Math.round(ball.hp)), 0, 1, rp.hpInk, 21);
+        }
+        ctx.restore();
+      }
+    }
+
+    // ── L4: 空中投射物、近战弧光、主动技能与爆炸环 ──────────────────────
+    for (const ball of balls) {
+      const plugin = this.registry?.get?.(ball.roleKey);
+      if (!plugin) continue;
+      const frame = makeFrame(ball, { layer: 'L4' });
+      if (plugin.drawEntity) {
+        plugin.drawEntity(ctx, frame);
+      }
+      if (plugin.drawForeground) {
+        plugin.drawForeground(ctx, frame);
+      }
+    }
+    this.#drawTransientL4Vfx(ctx, vfxStore, ballsById);
+
+    // ── L5: 控制状态、战术连线、护盾破盾与头顶防重叠槽位栈 ──────────────
+    this.#drawStatusAndTethers(ctx, aliveBalls, balls, ballsById, snapshot, vfxStore, time);
+    for (const ball of balls) {
+      const plugin = this.registry?.get?.(ball.roleKey);
+      if (plugin?.drawOverlay) {
+        plugin.drawOverlay(ctx, makeFrame(ball, { layer: 'L5' }));
+      }
+    }
+    for (const ball of aliveBalls) {
+      const skipDice =
+        ball.roleKey === 'dice' &&
+        ball.telemetry?.face != null &&
+        ball.telemetry?.rollTicksRemaining > 470 &&
+        ball.telemetry?.rollTicksRemaining < 600;
+      drawClampedOverheadStack(ctx, ball, snapshot, vfxStore, time, skipDice);
+    }
+
+    // ── L6: 2.5px 深色描边浮动战斗数字与粒子池 ──────────────────────────
+    this.#drawParticlesAndTexts(ctx, vfxStore);
+
+    // ── L7: 全屏赌徒 JACKPOT 横幅与对局阶段遮罩 ─────────────────────────
+    this.#drawOverlaysL7(ctx, snapshot, vfxStore, aliveBalls, ballsById, width, height);
+
+    ctx.restore();
+  }
+
+  #drawTrailsAndMotion(ctx, aliveBalls, snapshot, vfxStore, time) {
+    // 24 点球体拖尾
+    for (const ball of aliveBalls) {
+      const st = ball.status ?? {};
+      if (st.grappleTargetId != null || st.grappledById != null || st.frozenTicks > 0) continue;
+      const col = this.palette?.[ball.roleKey]?.accent ?? getRolePalette(ball.roleKey).accent;
+      const trail = vfxStore?.trails?.get?.(ball.id);
+      const r = ball.radius || BALL_RADIUS;
+      for (let i = 0; i < TRAIL_LENGTH; i++) {
+        let px;
+        let py;
+        if (trail && i < trail.length) {
+          px = trail[i][0];
+          py = trail[i][1];
+        } else if (!trail || trail.length === 0) {
+          px = ball.x - (ball.vx || 0) * i * 0.012;
+          py = ball.y - (ball.vy || 0) * i * 0.012;
+        } else {
+          break;
+        }
+        ctx.globalAlpha = 0.12 * (1 - i / TRAIL_LENGTH);
+        circle(ctx, px, py, r * (1 - i / 28), col);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 击退速度线（位于拖尾之上）
+    for (const ball of aliveBalls) {
+      if (!(ball.status?.pushTicks > 0)) continue;
+      ctx.save();
+      ctx.translate(ball.x, ball.y);
+      ctx.rotate(Math.atan2(ball.vy || 0, ball.vx || 1));
+      ctx.lineCap = 'round';
+      for (let k = -2; k <= 2; k++) {
+        ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = k % 2 ? CYAN : '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-18, k * 12);
+        ctx.lineTo(-65 - 14 * Math.sin(28 * time + k), k * 12);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 镜像对称虚线
+    const mirrors = snapshot.entities?.mirrors;
+    if (Array.isArray(mirrors) && mirrors.length > 0) {
+      ctx.save();
+      ctx.setLineDash([5, 12]);
+      for (const m of mirrors) {
+        const owner = aliveBalls.find((b) => b.id === m.ownerId);
+        if (!owner) continue;
+        linePt(ctx, owner, m, '#9de6ff77', 2);
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+
+  #drawTransientL4Vfx(ctx, vfxStore, ballsById) {
+    if (!vfxStore) return;
+
+    // 区域爆炸扩散环（area_blast）
+    if (Array.isArray(vfxStore.rings) && vfxStore.rings.length > 0) {
+      ctx.save();
+      for (const r of vfxStore.rings) {
+        const rem = Math.max(0, 1 - r.t / (r.duration || 0.4));
+        ctx.globalAlpha = rem;
+        ring(ctx, r.x, r.y, r.r * (1 - rem * 0.85), r.color || '#ffffff', 9);
+      }
+      ctx.restore();
+    }
+
+    // 镜像映照 / 赌徒偷血连线射线
+    if (Array.isArray(vfxStore.rays) && vfxStore.rays.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const ray of vfxStore.rays) {
+        const a = ballsById.get(ray.fromId) ?? { x: ray.fromX, y: ray.fromY };
+        const b = ballsById.get(ray.toId) ?? { x: ray.toX, y: ray.toY };
+        const alpha = Math.max(0, 1 - ray.t / (ray.duration || 0.35));
+        ctx.globalAlpha = alpha;
+        linePt(ctx, a, b, ray.color || '#ffffff', 8);
+        linePt(ctx, a, b, '#ffffff', 2);
+      }
+      ctx.restore();
+    }
+
+    // 实验视觉钩子（默认全关）：破盾反伤光束
+    if (this.visualFlags?.shieldBreakBeam && Array.isArray(vfxStore.shieldBreakBeams)) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const beam of vfxStore.shieldBreakBeams) {
+        const alpha = Math.max(0, 1 - beam.t / (beam.duration || 0.28));
+        ctx.globalAlpha = alpha;
+        line(ctx, beam.fromX, beam.fromY, beam.toX, beam.toY, '#ff943a99', 10);
+        line(ctx, beam.fromX, beam.fromY, beam.toX, beam.toY, '#fff3b8', 3);
+      }
+      ctx.restore();
+    }
+
+    // 实验视觉钩子（默认全关）：镜像换位残影
+    if (this.visualFlags?.mirrorAfterimage && Array.isArray(vfxStore.mirrorAfterimages)) {
+      ctx.save();
+      for (const img of vfxStore.mirrorAfterimages) {
+        const alpha = Math.max(0, 1 - img.t / (img.duration || 0.34));
+        ctx.globalAlpha = alpha * 0.5;
+        circle(ctx, img.x, img.y, BALL_RADIUS, '#a8f4ff');
+        ring(ctx, img.x, img.y, BALL_RADIUS + (1 - alpha) * 14, '#d7f4ff', 2);
+      }
+      ctx.restore();
+    }
+
+    // 实验视觉钩子（默认全关）：无敌偏转火花
+    if (this.visualFlags?.invulnerableSparks && Array.isArray(vfxStore.deflectSparks)) {
+      ctx.save();
+      for (const sp of vfxStore.deflectSparks) {
+        const p = Math.min(1, sp.t / (sp.duration || 0.26));
+        ctx.globalAlpha = 1 - p;
+        ring(ctx, sp.x, sp.y, BALL_RADIUS + 8 + p * 26, '#ffe082', 3);
+      }
+      ctx.restore();
+    }
+  }
+
+  #drawStatusAndTethers(ctx, aliveBalls, allBalls, ballsById, snapshot, vfxStore, time) {
+    // 1. 通用附身状态覆盖层：冻结八边形与裂纹、药剂冰封晶环、减速环、魅惑牵线、电火花电环
+    for (const ball of aliveBalls) {
+      const st = ball.status ?? {};
+
+      // 药剂冰封（独立于霜法师冻结）
+      if (st.stasisTicks > 0) {
+        ring(ctx, ball.x, ball.y, 36, '#83eeff', 7);
+      }
+
+      // 蜂蜜/镜像减速环
+      if (st.slowTicks > 0) {
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ring(ctx, ball.x, ball.y, 34, '#ffcb6b99', 2);
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 霜法师冻结八边形外壳
+      if (st.frozenTicks > 0) {
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        this.sprites?.drawGlow?.(ctx, 0, 0, 50, BLUE, 0.35);
+        ctx.fillStyle = '#46caff52';
+        ctx.strokeStyle = '#a9edff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const px = 40 * Math.cos((k * Math.PI) / 4);
+          const py = 40 * Math.sin((k * Math.PI) / 4);
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+        for (let k = 0; k < 4; k++) {
+          ctx.rotate(Math.PI / 2);
+          poly(ctx, '#e2ffff99', 0, -39, 27, -27, 7, -18);
+          if (st.frozenTicks < 65) {
+            poly(ctx, '#ffffff', -2, -39, 2, -38, -5, -29, 2, -29, -6, -15, -3, -26, -9, -26);
+          }
+        }
+        ctx.restore();
+      }
+
+      // 魅惑虚线牵引与飞心
+      if (st.charmedTicks > 0 && st.charmedById != null) {
+        const caster = ballsById.get(st.charmedById);
+        if (caster && caster.alive) {
+          const u = 1 - Math.min(1, st.charmedTicks / CHARM_LIFE_TICKS);
+          ctx.save();
+          ctx.strokeStyle = '#ff80c096';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 8]);
+          ctx.lineDashOffset = -time * 45;
+          ctx.beginPath();
+          ctx.moveTo(caster.x, caster.y);
+          ctx.lineTo(ball.x, ball.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          for (let k = 0; k < 3; k++) {
+            const f = (u * 3 + k / 3) % 1;
+            drawHeart(
+              ctx,
+              caster.x + (ball.x - caster.x) * f,
+              caster.y + (ball.y - caster.y) * f - 10 * Math.sin(f * Math.PI),
+              5 + 3 * Math.sin(f * Math.PI),
+              PINK,
+            );
+          }
+          ctx.restore();
+        }
+      }
+
+      // 电火花锯齿电环与倒计时弧
+      if (st.sparkTicks > 0) {
+        const tail = Math.max(0, Math.min(1, st.sparkTicks / SPARK_TOTAL_TICKS));
+        const hot = st.sparkTicks <= SPARK_HOT_TICKS;
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.lineJoin = 'round';
+        this.sprites?.drawGlow?.(ctx, 0, 0, 52, '#ffb500', 0.3);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = hot ? '#ff9922' : YELLOW;
+        ctx.beginPath();
+        ctx.arc(0, 0, 47, -Math.PI / 2, -Math.PI / 2 + tail * TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const a = (i * Math.PI) / 20 + time * 3;
+          const r = 39 + 6 * Math.sin(i * 31.65 + Math.floor(time * 24) * 9);
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = '#ffb300';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = '#fffdd6';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate((i * TAU) / 3 + time * 2);
+          ctx.translate(44, 0);
+          poly(ctx, YELLOW, -3, -17, 10, -17, 2, -2, 11, -3, -7, 19, -2, 3, -10, 4);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. 瞬时碎裂特效（frost 碎冰 / charm 心碎 / spark 引爆；shield 碎盾由 shield 插件绘制）
+    if (Array.isArray(vfxStore?.shatters)) {
+      for (const sh of vfxStore.shatters) {
+        const f = Math.min(1, sh.t / (sh.duration || 0.45));
+        if (f >= 1) continue;
+        if (sh.kind === 'frost') {
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.globalAlpha = 1 - f;
+          for (let k = 0; k < 14; k++) {
+            ctx.rotate(Math.PI / 7);
+            ctx.save();
+            ctx.translate(0, -32 - ((k % 3) + 2) * 16 * f);
+            ctx.rotate(k + f * 4);
+            drawCrystal(ctx, 0, 0, 5 + (k % 6), BLUE);
+            ctx.restore();
+          }
+          ctx.restore();
+        } else if (sh.kind === 'charm') {
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.globalAlpha = 1 - f;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ff95d4';
+          ctx.beginPath();
+          ctx.arc(0, 0, 28 + 55 * f, 0, TAU);
+          ctx.stroke();
+          for (let k = 0; k < 8; k++) {
+            const d = (k * Math.PI) / 4 + 0.4 * f;
+            const r = 31 + f * (55 + 14 * (k % 2));
+            drawHeart(ctx, Math.cos(d) * r, Math.sin(d) * r, 10 - 5 * f, k % 2 ? PINK : '#ffb8e5');
+          }
+          ctx.restore();
+        } else if (sh.kind === 'spark') {
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.globalAlpha = 1 - f;
+          for (let j = 0; j < 14; j++) {
+            ctx.rotate(Math.PI / 7);
+            const r = 30 + f * 73;
+            poly(ctx, YELLOW, r, -4, r + 32, 0, r, 4);
+          }
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  #drawParticlesAndTexts(ctx, vfxStore) {
+    if (!vfxStore) return;
+
+    if (Array.isArray(vfxStore.particles) && vfxStore.particles.length > 0) {
+      ctx.save();
+      for (const p of vfxStore.particles) {
+        if (p.life <= 0) continue;
+        ctx.globalAlpha = Math.min(1, Math.max(0, p.life * 5));
+        circle(ctx, p.x, p.y, p.size ?? 2.5, p.color || '#ffffff');
+      }
+      ctx.restore();
+    }
+
+    if (Array.isArray(vfxStore.texts) && vfxStore.texts.length > 0) {
+      ctx.save();
+      for (const t of vfxStore.texts) {
+        if (t.life <= 0 || !t.msg) continue;
+        ctx.globalAlpha = Math.min(1, Math.max(0, t.life * 5));
+        label(ctx, t.msg, t.x, t.y, t.color || '#ffffff', 24, {
+          strokeColor: '#08090d',
+          strokeWidth: 2.5,
+        });
+      }
+      ctx.restore();
+    }
+  }
+
+  #drawOverlaysL7(ctx, snapshot, vfxStore, aliveBalls, ballsById, width, height) {
+    // 1. 全屏赌徒 JACKPOT 横幅（从原 L2 提升至 L7）
+    if (Array.isArray(vfxStore?.jackpots) && vfxStore.jackpots.length > 0) {
+      for (const jp of vfxStore.jackpots) {
+        const u = Math.min(1, jp.t / (jp.duration || 1.5));
+        if (u >= 1) continue;
+        ctx.save();
+        ctx.fillStyle = '#ffbb0022';
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = Math.min(1, (1 - u) * 5);
+        const size =
+          Math.min(68, width / 9, height * 0.18) * (1 + 0.12 * Math.sin(u * 6 * Math.PI));
+        const y = height * 0.22;
+        label(ctx, 'JACKPOT', width / 2, y, '#ffb100', size, {
+          strokeColor: '#5c2d00',
+          strokeWidth: 3,
+        });
+        label(ctx, 'JACKPOT', width / 2, y - 3, '#fff6b0', size);
+        const caster = ballsById.get(jp.ballId);
+        if (caster && caster.alive) {
+          ring(ctx, caster.x, caster.y, 47 + 6 * Math.sin(u * 6 * Math.PI), '#ffe16e', 3);
+        }
+        for (let i = 0; i < 3; i++) {
+          drawDie(ctx, width / 2 + (i - 1) * 26, y + size * 0.78, jp.face ?? 6, 10);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. 准备态倾斜 VS 水印
+    if (snapshot.mode === 'ready') {
+      ctx.save();
+      ctx.translate(width / 2, height / 2);
+      ctx.transform(1, 0, -0.22, 1, 0, 0);
+      label(ctx, 'VS', 0, 0, '#363638', Math.min(width * 0.12, 76));
+      ctx.restore();
+      return;
+    }
+
+    // 3. 暂停 / 终局遮罩（终局延迟 FINISH_DELAY_SEC 结束后显示）
+    const finishReady = !vfxStore || vfxStore.finishTimer <= 0;
+    if (snapshot.mode === 'paused' || (snapshot.mode === 'ended' && finishReady)) {
+      ctx.save();
+      ctx.fillStyle = '#000a';
+      ctx.fillRect(0, 0, width, height);
+      let banner = '已暂停';
+      if (snapshot.mode === 'ended') {
+        const winner =
+          (snapshot.winnerBallId != null ? ballsById.get(snapshot.winnerBallId) : null) ??
+          aliveBalls[0] ??
+          null;
+        const winnerName = winner ? (ROLE_BY_KEY[winner.roleKey]?.name ?? winner.roleKey) : null;
+        banner = winnerName ? `${winnerName} 获胜` : '平局';
+      }
+      label(ctx, banner, width / 2, height / 2, GOLD, Math.min(width * 0.09, 48));
+      ctx.restore();
+    }
+  }
+}
