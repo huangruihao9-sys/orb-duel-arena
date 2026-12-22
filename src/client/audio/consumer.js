@@ -490,8 +490,20 @@ export class AudioConsumer {
           this.note(3800, 620, 0.26, 0.15, 'noise');
           break;
 
-        case EVENT_TYPES.MAGNET_LOCK:
+        case EVENT_TYPES.MAGNET_TURNAROUND:
+          this.note(1440, 340, 0.22, 0.07);
+          break;
+
+        case EVENT_TYPES.MAGNET_CATCH:
           this.note(740, 1240, 0.14, 0.075);
+          break;
+
+        case EVENT_TYPES.TIME_TICK:
+          this.note(1260, 810, 0.07, 0.09, 'triangle');
+          break;
+
+        case EVENT_TYPES.HEAL:
+          if (e.sourceKind === 'time_rewind') this.note(540, 1080, 0.28, 0.11, 'sine');
           break;
 
         case EVENT_TYPES.TIME_MARK:

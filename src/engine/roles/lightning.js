@@ -30,6 +30,7 @@ export function detonateSpark(ctx, ball, cause) {
   const damage = spark.damage - (wallTriggered ? 0 : SPARK_EXPIRE_RELIEF);
   const dealt = applyDamage(ctx, ball, damage, { source: owner, kind: 'lightning_spark' });
   ctx.emit('lightning_spark_detonate', {
+    ownerId: owner.id,
     ballId: ball.id,
     damage: dealt,
     wallTriggered,
@@ -75,6 +76,7 @@ export const lightningPlugin = {
       .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
     if (!targets.length) return;
     const hops = [];
+    let primary;
     for (let i = 0; i < targets.length; i++) {
       const target = targets[i];
       if (!ball.alive || ball.hp <= 0 || !target.alive || target.hp <= 0) break;
@@ -88,17 +90,11 @@ export const lightningPlugin = {
         kind: 'lightning_strike',
       });
       hops.push(target.id);
-      ctx.emit('lightning_strike', {
-        ballId: ball.id,
-        targetId: target.id,
-        damage: dealt,
-        shieldRatioDamage,
-        hops: [...hops],
-        seed: ctx.tick,
-      });
+      if (i === 0) primary = { targetId: target.id, damage: dealt, shieldRatioDamage };
       // 施法者或受击者阵亡 → 链中断（等价基线循环尾部 break）
       if (!ball.alive || ball.hp <= 0 || !target.alive || target.hp <= 0) break;
     }
+    if (primary) ctx.emit('lightning_strike', { ballId: ball.id, ...primary, hops, seed: ctx.tick });
   },
   onWallBounce() {
     return 0;

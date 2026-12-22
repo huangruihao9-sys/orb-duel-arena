@@ -46,15 +46,18 @@ test('brew 投药：飞行弹体、落地药水与 4 点溅射（基线 expansio
 test('brew 爆燃：预置弹体落地成药水、投掷循环推进（基线 expansion 爆燃断言）', () => {
   const { snapshot, events, entityPeak } = runScenario('brew:0');
   assert.ok(events.some((e) => e.type === 'brew_throw'), '投掷事件发生');
-  assert.ok((entityPeak.get('missiles') ?? 0) >= 2, '预置瓶与新投瓶同时在飞');
-  assert.ok((entityPeak.get('potions') ?? 0) >= 1, '药剂落地留场');
+  assert.equal(entityPeak.get('missiles'), 1, '只有新投瓶在飞');
+  assert.equal(entityPeak.get('potions'), 1, '预置红药池在场');
+  assert.equal(snapshot.entities.potions.length, 0, '混色消耗药池');
+  assert.equal(events.find((e) => e.type === 'brew_mix')?.mixKind, 'detonate');
   const brew = snapshot.balls[0];
   assert.ok(brew.roleState.phase >= 2, '投药循环 phase 推进');
 });
 
-test('brew 吸附混合：异色药剂 mix（基线 expansion attract 断言，经 mirror:3 对局实测）', () => {
-  // seed=2 下 brew 投出的新瓶吸附场上异色旧瓶并汇合反应
-  const { events, entityPeak } = runScenario('mirror:3', 2);
+test('brew 吸附混合：异色药剂 mix（基线 expansion attract 断言，经 puppet:1 对局实测）', () => {
+  // 两轮投药落在吸附范围内。mirror:3 换位后两次落点相隔 370，超出吸附范围。
+  const { events, entityPeak } = runScenario('puppet:1', 2);
+  assert.equal(countType(events, 'brew_throw'), 2);
   assert.equal(countType(events, 'brew_mix'), 1, '异色药剂吸附混合恰一次');
   assert.ok((entityPeak.get('potions') ?? 0) >= 1, '药剂实体出现');
 });
@@ -70,18 +73,21 @@ test('ember 闭环：火径成环引爆圈内敌人恰 15 点（基线 battle �
 test('hive 蜂蜜：蜂蜇后死亡留蜜减速区（基线 expansion 蜂蜜减速断言）', () => {
   const { snapshot, events, entityPeak } = runScenario('hive:1');
   assert.equal(countType(events, 'hive_sting'), 3, '三只蜂各蜇一次');
-  assert.equal(countType(events, 'deployable_destroyed'), 3, '三只蜂蜇后消亡');
-  assert.ok((entityPeak.get('honey') ?? 0) >= 1, '蜂蜜减速区留场');
+  assert.equal(countType(events, 'deployable_destroyed'), 0, '正常蜂蜇不会触发撞散');
+  assert.equal(snapshot.entities.missiles.filter((m) => m.kind === 'bee').length, 0);
+  assert.equal(entityPeak.get('honey'), 3, '三只蜂全部转化为蜂蜜');
   assert.ok(snapshot.entities.honey.every((h) => h.life >= 0 && Number.isFinite(h.x) && Number.isFinite(h.y)), '蜂蜜实体字段干净');
 });
 
 test('mirror 换位：受技能伤害与镜像换位并复刻对手（基线 expansion 换位断言）', () => {
-  // seed=2 下换位判定（40% 概率）确定性触发，且 brew 药剂吸附混合同场发生
+  // 演示的脚本随机数保证换位，两次投药不会混合。
   const { snapshot, events, entityPeak } = runScenario('mirror:3', 2);
   const mirror = snapshot.balls[0];
   assert.ok(events.some((e) => e.type === 'mirror_summon'), '召唤镜像');
   assert.equal((entityPeak.get('mirrors') ?? 0), 1, '场上恰一面镜像');
   assert.equal(mirror.roleState.swapped, true, '换位已发生');
+  assert.equal(countType(events, 'mirror_swap'), 1);
+  assert.equal(countType(events, 'brew_mix'), 0);
   assert.equal(mirror.roleState.memory.sourceRoleKey, 'brew', '记忆记录对手角色');
 });
 

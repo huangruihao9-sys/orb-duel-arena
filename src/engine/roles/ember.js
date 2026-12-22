@@ -130,7 +130,9 @@ export const emberPlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('flames', ball.id);
+  },
   getTelemetry(ball, ctx) {
     let trailCount = 0;
     for (const point of ctx.state.entities.flames) {

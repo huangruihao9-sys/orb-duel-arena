@@ -109,6 +109,7 @@ function applyChill(ctx, mage, target) {
   target.trail = [];
   // 冻结球正在咬人 → 释放（等价基线 if (b.target) release(b)）
   if (target.grappleTargetId != null) ctx.releaseGrapple(target);
+  ctx.emit('trail_reset', { ballId: target.id, reason: 'freeze' });
   ctx.emit('frost_freeze', {
     ballId: mage.id,
     targetId: target.id,

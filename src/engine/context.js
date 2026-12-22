@@ -97,6 +97,15 @@ export function createContext(state, pendingEvents) {
       }
       return false;
     },
+    /** 移除由主人逐帧维护的短时实体，不触发被击毁效果。 */
+    clearOwned(collection, ownerId, kind) {
+      const records = state.entities[collection];
+      for (let i = records.length - 1; i >= 0; i--) {
+        if (records[i].ownerId === ownerId && (!kind || records[i].kind === kind)) {
+          records.splice(i, 1);
+        }
+      }
+    },
     /** 伤害通道族（详见 rules/damage.js）。 */
     applyDamage(target, amount, opts) {
       return applyDamage(ctx, target, amount, opts);

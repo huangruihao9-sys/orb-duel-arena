@@ -88,6 +88,9 @@ export const EVENT_TYPES = Object.freeze({
 
   // 通用渲染 / 音效辅助事件
   WIND_WALL_SLAM: 'wind_wall_slam',
+  MAGNET_TURNAROUND: 'magnet_turnaround',
+  MAGNET_CATCH: 'magnet_catch',
+  TIME_TICK: 'time_tick',
   AREA_BLAST: 'area_blast',
 });
 
@@ -170,7 +173,7 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   frost_shatter: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', fracturedBonus: 'boolean', lowHpBonus: 'number' }),
   lightning_strike: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number', hops: 'array', seed: 'number' }),
   lightning_spark_transfer: Object.freeze({ tick: 'number', fromBallId: 'number', toBallId: 'number', detonateAtTick: 'number' }),
-  lightning_spark_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', wallTriggered: 'boolean', x: 'number', y: 'number' }),
+  lightning_spark_detonate: Object.freeze({ ownerId: 'number', tick: 'number', ballId: 'number', damage: 'number', wallTriggered: 'boolean', x: 'number', y: 'number' }),
   charm_cast: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number', speedMultiplier: 'number' }),
   charm_heartbreak: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number' }),
   charm_trap_trigger: Object.freeze({ tick: 'number', targetId: 'number', eid: 'number', durationTicks: 'number' }),
@@ -195,7 +198,7 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
   dice_roll: Object.freeze({ tick: 'number', ballId: 'number', face: 'number', streak: 'number' }),
   dice_jackpot: Object.freeze({ tick: 'number', ballId: 'number', bonusShield: 'number', coinCount: 'number', damagePerCoin: 'number' }),
   plague_infect: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', durationTicks: 'number', damagePerSecond: 'number' }),
-  plague_mutate: Object.freeze({ tick: 'number', sourceId: 'number', infectedCount: 'number', damagePerSecond: 'number' }),
+  plague_mutate: Object.freeze({ targetId: 'number', tick: 'number', sourceId: 'number', infectedCount: 'number', damagePerSecond: 'number' }),
   tide_wave: Object.freeze({ tick: 'number', ballId: 'number', direction: 'number', damage: 'number' }),
   puppet_link: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', eid: 'number', durationTicks: 'number', transferRatio: 'number' }),
   puppet_transfer: Object.freeze({ tick: 'number', sourceId: 'number', relayId: 'number', targetId: 'number', transferredDamage: 'number' }),
@@ -217,6 +220,9 @@ export const EVENT_PAYLOAD_FIELDS = Object.freeze({
 
   // 通用渲染 / 音效辅助事件
   wind_wall_slam: Object.freeze({ tick: 'number', ballId: 'number', ownerId: 'number', x: 'number', y: 'number', normalX: 'number', normalY: 'number', damage: 'number', isPrimary: 'boolean' }),
+  magnet_turnaround: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number' }),
+  magnet_catch: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number' }),
+  time_tick: Object.freeze({ tick: 'number', ballId: 'number', remainingTicks: 'number' }),
   area_blast: Object.freeze({ tick: 'number', ownerId: ['number', 'null'], roleKey: 'string', x: 'number', y: 'number', radius: 'number', variant: 'string', durationTicks: 'number', impactPower: 'number' }),
 });
 

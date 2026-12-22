@@ -55,20 +55,9 @@ export const plugin = Object.freeze({
     const accent = frame.palette?.accent ?? ROLE_PALETTE.plague.accent;
     const balls = snapshot?.balls ?? [];
 
-    let targets;
-    if (Array.isArray(ball.roleState?.infectedIds)) {
-      const idSet = new Set(ball.roleState.infectedIds);
-      targets = balls.filter((other) => other.alive && idSet.has(other.id));
-    } else {
-      targets = balls.filter(
-        (other) =>
-          other.alive &&
-          other.id !== ball.id &&
-          other.factionId !== ball.factionId &&
-          (other.status?.plagueTicks ?? 0) > 0,
-      );
-    }
-
+    if (!ball.alive) return;
+    const ids = Object.keys(ball.roleState?.hits ?? {}).map(Number);
+    const targets = balls.filter((other) => other.alive && ids.includes(other.id));
     if (targets.length === 0) return;
     const mutated = (ball.telemetry?.infectedCount ?? targets.length) > 1;
     const sporeColor = mutated ? '#ff805b' : accent;

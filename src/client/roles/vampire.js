@@ -46,7 +46,7 @@ export const plugin = Object.freeze({
     drawOrbHp(ctx, frame);
 
     const biting = Boolean(ball.telemetry?.biting || ball.status?.grappleTargetId != null);
-    const biteTick = ball.roleState?.biteTick ?? ball.roleState?.tick ?? Math.floor(time * TICK_HZ);
+    const biteTick = ball.roleState?.drainTickCount ?? ball.roleState?.biteTick ?? ball.roleState?.tick ?? Math.floor(time * TICK_HZ);
 
     ctx.save();
     ctx.rotate(angle);
@@ -77,7 +77,7 @@ export const plugin = Object.freeze({
     if (!target) return;
 
     const time = Number.isFinite(frame?.time) ? frame.time : (frame?.snapshot?.elapsed ?? 0);
-    const biteTick = ball.roleState?.biteTick ?? ball.roleState?.tick ?? Math.floor(time * TICK_HZ);
+    const biteTick = ball.roleState?.drainTickCount ?? ball.roleState?.biteTick ?? ball.roleState?.tick ?? Math.floor(time * TICK_HZ);
     const t = (((biteTick % 120) + 120) % 120) / 120;
 
     ctx.save();

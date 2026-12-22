@@ -107,8 +107,6 @@ function createBall(seat, slotIndex, id, position, plugin) {
     // 寒气（霜法）：层数 0~3 + 过期绝对 tick（每层 -7% 移速）
     chill: 0,
     chillUntil: -1,
-    // 瘟疫侵蚀镜像（plague 插件维护；快照 plagueTicks）
-    plagueTicks: 0,
     // 血库（吸血鬼溢出存血，任何球可持有；上限 BLOOD_RESERVE_MAX）
     reserve: 0,
     // 冻结：倒计时 tick（被撞碎时置 1 提前解冻）

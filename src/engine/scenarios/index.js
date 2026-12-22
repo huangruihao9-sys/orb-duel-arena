@@ -48,13 +48,14 @@ export function getScenario(scenarioId) {
  */
 export function applySetup(ctx, spec) {
   const { state } = ctx;
-  (spec?.balls ?? []).forEach((ballSpec, index) => {
-    const ball = state.balls[index];
-    if (!ball || !ballSpec) return;
-    if (ballSpec.x != null) ball.x = ballSpec.x;
-    if (ballSpec.y != null) ball.y = ballSpec.y;
-    if (ballSpec.vx != null) ball.vx = ballSpec.vx;
-    if (ballSpec.vy != null) ball.vy = ballSpec.vy;
+  state.balls.forEach((ball, index) => {
+    const ballSpec = spec?.balls?.[index] ?? {};
+    ball.x = ballSpec.x ?? [112, 435][index] ?? ball.x;
+    ball.y = ballSpec.y ?? 110;
+    ball.vx = ballSpec.vx ?? [58, -48][index] ?? 0;
+    ball.vy = ballSpec.vy ?? 0;
+    if (ballSpec.reserve != null) ball.reserve = ballSpec.reserve;
+    if (ballSpec.phaseUntil != null) ball.phaseUntil = ballSpec.phaseUntil;
     if (ballSpec.hp != null) ball.hp = ballSpec.hp;
     if (ballSpec.hpDelta != null) ball.hp = Math.max(1, ball.hp + ballSpec.hpDelta);
     if (ballSpec.shield != null) ball.shield = ballSpec.shield;
@@ -91,7 +92,7 @@ export function buildScenarioPlan(scenarioId, seed) {
     seats,
     seed,
     rngScript: scenario.rngScript ?? [],
-    setup: scenario.setup ? (ctx) => applySetup(ctx, scenario.setup) : undefined,
+    setup: (ctx) => applySetup(ctx, scenario.setup),
     initialTick: scenario.initialTick ?? 0,
   };
 }

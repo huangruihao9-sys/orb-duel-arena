@@ -197,10 +197,8 @@ export const brewPlugin = {
   onBeforeDamage() {},
   onAfterDamage() {},
   onEliminated(ball, ctx) {
-    // 清理空中药瓶（纯展示投影；基线遗留 kit 数据不参与任何结算）
-    if (ball.roleState.bottleEid != null) {
-      takeBottle(ctx, ball.roleState);
-    }
+    takeBottle(ctx, ball.roleState);
+    ctx.clearOwned('potions', ball.id);
   },
   getTelemetry(ball, ctx) {
     const rs = ball.roleState;

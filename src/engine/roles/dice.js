@@ -184,7 +184,9 @@ export const dicePlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('boulders', ball.id, 'bomb');
+  },
   getTelemetry(ball) {
     const rs = ball.roleState;
     return {

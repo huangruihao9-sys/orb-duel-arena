@@ -4,7 +4,7 @@
 // - 全部 25 角色 × 全部 89 场景推进零异常、零 NaN/undefined（严格 ctx 拦截任何流入
 //   绘制调用的非有限数或坏字符串，HUD/Demo 徽章文本逐帧扫描）；
 // - 全部 18 类实体集合至少非空出现一次并被渲染管线干净消费（字段名对齐回归）；
-// - 全部 73 种协议事件注入 VFX/音频/震屏三大消费者零异常；
+// - 全部 76 种协议事件注入 VFX/音频/震屏三大消费者零异常；
 // - 选角预览引擎与主对局完全隔离（主局暂停、预览推进、关闭恢复、零污染）；
 // - 浏览器环境（document+#arena）自动挂载，Node 环境导入无副作用。
 import test from 'node:test';
@@ -512,9 +512,9 @@ function createCollectionTracker() {
   };
 }
 
-// ── ① 全部 73 种事件 × 三大消费者（合成事件全量注入） ─────────────────
+// ── ① 全部 76 种事件 × 三大消费者（合成事件全量注入） ─────────────────
 
-test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（73 类全覆盖）', () => {
+test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（76 类全覆盖）', () => {
   const harness = createComponentHarness('synthetic-events');
   const vfx = new ClientVfxStore({ visualFlags: DEFAULT_VISUAL_FLAGS });
   const audio = new AudioConsumer({ registry: RoleVisualRegistry });
@@ -548,8 +548,8 @@ test('全部协议事件注入 VFX/音频/震屏三大消费者零异常（73 �
     assert.doesNotThrow(() => feedback.consume(events, snapshot), `FeedbackConsumer failed on ${type}`);
     count += 1;
   }
-  assert.equal(count, 73);
-  assert.equal(Object.values(EVENT_TYPES).length, 73);
+  assert.equal(count, 76);
+  assert.equal(Object.values(EVENT_TYPES).length, 76);
 });
 
 // ── ② 89 场景 × 真实组件端到端 ───────────────────────────────────────

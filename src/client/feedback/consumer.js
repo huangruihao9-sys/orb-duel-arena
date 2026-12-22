@@ -82,7 +82,6 @@ export class FeedbackConsumer {
         case EVENT_TYPES.SHIELD_BREAK:
         case EVENT_TYPES.CHARM_HEARTBREAK:
         case EVENT_TYPES.ROCK_AFTERSHOCK:
-        case EVENT_TYPES.MAGNET_LOCK:
           this.impact(4);
           break;
 

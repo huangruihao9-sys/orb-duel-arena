@@ -67,12 +67,12 @@ export const plugin = Object.freeze({
       const slot = p.ownerSlotIndex ?? ball.slotIndex ?? 0;
       let age = time;
       if (Number.isFinite(p.age)) age = p.age;
-      else if (Number.isFinite(p.createdTick) && Number.isFinite(snapTick)) {
-        age = Math.max(0, (snapTick - p.createdTick) / TICK_HZ);
+      else if (Number.isFinite(p.born ?? p.createdTick) && Number.isFinite(snapTick)) {
+        age = Math.max(0, (snapTick - (p.born ?? p.createdTick)) / TICK_HZ);
       } else if (Number.isFinite(p.created)) {
         age = Math.max(0, time - p.created);
       }
-      const openRatio = Number.isFinite(p.progress) ? Math.max(0, Math.min(1, p.progress)) : Math.min(1, age * 4);
+      const openRatio = Math.min(1, age * 4);
       const scale = 0.55 + 0.45 * openRatio;
 
       ctx.save();

@@ -26,28 +26,18 @@ function isAlive(ball) {
 
 /**
  * 回溯归零结算（等价基线 m.left === 0 分支）。
- * fromX/fromY 取结算前目标位置；selfHeal 为施法者实际回复量；extraDamage 为距离加成。
+ * fromX/fromY 取结算前目标位置；selfHeal 为施法者实际回复量；extraDamage 为目标掉血加成。
  */
 function resolveRewind(ctx, ball, mark, target) {
   const { state } = ctx;
   const recovered = mark.selfHp - ball.hp;
-  if (recovered > 0) ball.hp = mark.selfHp;
   ctx.destroyEntity(mark, { silent: true });
   // 目标已阵亡：回溯作废（等价基线 p.mark = null; continue）
-  if (!isAlive(target)) {
-    ctx.emit('time_rewind', {
-      ballId: ball.id,
-      targetId: target.id,
-      fromX: target.x,
-      fromY: target.y,
-      toX: mark.x,
-      toY: mark.y,
-      damage: 0,
-      selfHeal: Math.max(0, recovered),
-      extraDamage: 0,
-    });
+  if (!target || !isAlive(target)) {
+    ctx.heal(ball, recovered, 'time_rewind');
     return;
   }
+  if (recovered > 0) ball.hp = mark.selfHp;
   const fromX = target.x;
   const fromY = target.y;
   const distance = Math.hypot(target.x - mark.x, target.y - mark.y);
@@ -72,8 +62,9 @@ function resolveRewind(ctx, ball, mark, target) {
   target.trail = [];
   target.push = null;
   const lost = Math.max(0, mark.lifeHp - target.hp);
-  const extraDamage = Math.round(DIST_BONUS_DAMAGE * Math.min(1, distance / DIST_SCALE));
-  const damage = BASE_DAMAGE + Math.min(LOST_BONUS_CAP, lost) + extraDamage;
+  const lostBonus = Math.min(LOST_BONUS_CAP, lost);
+  const distanceBonus = Math.round(DIST_BONUS_DAMAGE * Math.min(1, distance / DIST_SCALE));
+  const damage = BASE_DAMAGE + lostBonus + distanceBonus;
   const dealt = applyDamage(ctx, target, damage + Math.floor(TIME_SHIELD_RATIO * target.shield), {
     source: ball,
     kind: 'time_rewind',
@@ -87,7 +78,7 @@ function resolveRewind(ctx, ball, mark, target) {
     toY: mark.y,
     damage: dealt,
     selfHeal: Math.max(0, recovered),
-    extraDamage,
+    extraDamage: lostBonus,
   });
   // 施法者被反伤致死且被咬合：解开（等价基线 !p.hp && p.held 分支）
   if (!isAlive(ball) && ball.grappledById != null) releaseGrapple(ctx, ball);
@@ -112,6 +103,9 @@ export const timePlugin = {
       const target = ctx.ballById(mark.targetId);
       if (mark.left % 6 === 0 && target) {
         mark.path.push({ x: target.x, y: target.y });
+      }
+      if (mark.left > 0 && mark.left % 60 === 0) {
+        ctx.emit('time_tick', { ballId: ball.id, remainingTicks: mark.left });
       }
       if (mark.left === 0) {
         resolveRewind(ctx, ball, mark, target);
@@ -140,7 +134,7 @@ export const timePlugin = {
       startTick: ctx.tick,
       left: REWIND_TICKS,
       path: [{ x: markX, y: markY }],
-    });
+    }, REWIND_TICKS);
     ctx.emit('time_mark', {
       ballId: ball.id,
       targetId: target.id,
@@ -153,7 +147,9 @@ export const timePlugin = {
   onBallCollision() {},
   onBeforeDamage() {},
   onAfterDamage() {},
-  onEliminated() {},
+  onEliminated(ball, ctx) {
+    ctx.clearOwned('timeMarks', ball.id);
+  },
   getTelemetry(ball, ctx) {
     const rs = ball.roleState;
     const mark = ctx.state.entities.timeMarks.find((m) => m.ownerId === ball.id) ?? null;

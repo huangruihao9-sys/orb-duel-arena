@@ -175,9 +175,10 @@ export const splitPlugin = {
     ball.vy = child.vy;
     ball.trail = [];
     ctx.destroyEntity(child, { silent: true });
+    ctx.emit('trail_reset', { ballId: ball.id, reason: 'split_succeed' });
     ctx.emit('split_succeed', {
       predecessorId: ball.id,
-      successorId: child.eid,
+      successorId: ball.id,
     });
   },
   getTelemetry(ball, ctx) {

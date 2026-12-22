@@ -213,8 +213,8 @@ function hurt(ctx, target, amount, opts) {
       tick,
       targetId: target.id,
       sourceId: source?.id ?? null,
-      targetX: target.x,
-      targetY: target.y,
+      targetX: source?.x ?? target.x,
+      targetY: source?.y ?? target.y,
       counterDamage: counter,
       x: target.x,
       y: target.y,
@@ -292,6 +292,7 @@ export function purgeOwnedDeployables(ctx, ball, destroyerId) {
       const record = records[i];
       if (record.ownerId === ball.id && kinds.includes(record.kind)) {
         records.splice(i, 1);
+        if (record.kind === 'bee') continue;
         ctx.emit('deployable_destroyed', {
           tick: ctx.state.tick,
           eid: record.eid,
