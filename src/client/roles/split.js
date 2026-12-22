@@ -36,6 +36,7 @@ export const plugin = Object.freeze({
     const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.split.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (let i = 0; i < 3; i++) {
       ctx.rotate(2.094);
@@ -43,6 +44,7 @@ export const plugin = Object.freeze({
       circle(ctx, 0, -33, 6, '#b98349');
       circle(ctx, -2, -36, 2, 'white');
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

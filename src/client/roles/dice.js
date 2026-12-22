@@ -39,6 +39,7 @@ export const plugin = Object.freeze({
     const face = frame.ball?.telemetry?.face || 5;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (const col of WHEEL_COLORS) {
       ctx.rotate(Math.PI / 3);
@@ -48,7 +49,7 @@ export const plugin = Object.freeze({
       ctx.arc(0, 0, 30, 0, 1.05);
       ctx.stroke();
     }
-    ctx.rotate(-t);
+    ctx.restore();
     drawDie(ctx, 0, -32, face);
     drawOrbHp(ctx, frame);
     ctx.restore();

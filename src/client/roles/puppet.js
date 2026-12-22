@@ -31,6 +31,7 @@ export const plugin = Object.freeze({
     const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.puppet.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(0.13 * s);
     for (const x of [-25, -12, 12, 25]) {
       line(ctx, x, -37, x * 0.8, -15, '#e6c7ff', 2);
@@ -39,6 +40,7 @@ export const plugin = Object.freeze({
     ctx.fillStyle = '#ddadff';
     ctx.fillRect(-32, -40, 64, 5);
     poly(ctx, accent, 0, -45, 7, -36, 0, -29, -7, -36);
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

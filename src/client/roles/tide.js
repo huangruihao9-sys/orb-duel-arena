@@ -47,11 +47,13 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     for (let i = 0; i < 3; i++) {
       ctx.rotate(2.094);
       poly(ctx, '#63ceff', -25, -11, -17, -31, 2, -40, 20, -33, 24, -24, 7, -29, -11, -23);
       circle(ctx, 16, -38, 3, 'white');
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

@@ -26,6 +26,7 @@ const FREEZE_RADIUS = 133;
 const FREEZE_DAMAGE = 7;
 const STASIS_RADIUS = 161;
 const STASIS_TICKS = 132;
+const EXTRACT_RING_RADIUS = 133;
 const EXTRACT_RADIUS = 161;
 const EXTRACT_DAMAGE = 6;
 
@@ -172,7 +173,7 @@ export const brewPlugin = {
             }
           }
         } else if (mix === 5) {
-          ctx.emitBlast(ball, target, EXTRACT_RADIUS, 'red_gold_extract', 0);
+          ctx.emitBlast(ball, target, EXTRACT_RING_RADIUS, 'red_gold_extract', 0);
           // 红金「萃取」：161 内 6 伤，实际伤害回血（等价基线 restore(p, hit(p, b, 6))）
           for (const enemy of enemiesOf(ball, ctx.state)) {
             if (Math.hypot(splashX - enemy.x, splashY - enemy.y) < EXTRACT_RADIUS) {

@@ -34,12 +34,14 @@ export const plugin = Object.freeze({
   drawBody(ctx, frame) {
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     for (let i = 0; i < 4; i++) {
       ctx.rotate(Math.PI / 2);
       ctx.fillStyle = '#69b7ff';
       ctx.fillRect(-19, -31, 38, 6);
       for (let j = -1; j <= 1; j++) ctx.fillRect(j * 14 - 5, -38, 10, 8);
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

@@ -37,6 +37,7 @@ export const plugin = Object.freeze({
     const accent = frame.rolePalette?.accent ?? ROLE_PALETTE.plague.accent;
     ctx.save();
     drawOrbShell(ctx, frame, { innerRing: true, expansionShieldRing: true });
+    ctx.save();
     ctx.rotate(t);
     for (let i = 0; i < 10; i++) {
       ctx.rotate(Math.PI / 5);
@@ -44,6 +45,7 @@ export const plugin = Object.freeze({
       circle(ctx, 0, -37, 4 + s, accent);
       circle(ctx, 0, -37, 2, '#274206');
     }
+    ctx.restore();
     drawOrbHp(ctx, frame);
     ctx.restore();
   },

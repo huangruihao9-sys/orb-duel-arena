@@ -16,14 +16,14 @@ function canvasSpy() {
   const calls = [];
   const stack = [];
   let path = [];
-  const ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '' };
+  const ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', rotation: 0 };
   const record = (op, args) => {
     const color = op.startsWith('stroke') ? ctx.strokeStyle : ctx.fillStyle;
-    calls.push({ op, args, color, width: ctx.lineWidth, alpha: ctx.globalAlpha, path });
+    calls.push({ op, args, color, width: ctx.lineWidth, alpha: ctx.globalAlpha, rotation: ctx.rotation, path });
   };
   ctx.save = () => stack.push({
     fillStyle: ctx.fillStyle, strokeStyle: ctx.strokeStyle,
-    globalAlpha: ctx.globalAlpha, lineWidth: ctx.lineWidth,
+    globalAlpha: ctx.globalAlpha, lineWidth: ctx.lineWidth, rotation: ctx.rotation,
   });
   ctx.restore = () => Object.assign(ctx, stack.pop());
   ctx.beginPath = () => { path = []; };
@@ -31,7 +31,11 @@ function canvasSpy() {
   for (const name of ['moveTo', 'lineTo', 'arc', 'ellipse', 'quadraticCurveTo', 'bezierCurveTo']) {
     ctx[name] = (...args) => path.push([name, ...args]);
   }
-  for (const name of ['fill', 'stroke', 'fillText', 'strokeText', 'fillRect', 'translate', 'scale', 'rotate']) {
+  ctx.rotate = (angle) => {
+    ctx.rotation += angle;
+    record('rotate', [angle]);
+  };
+  for (const name of ['fill', 'stroke', 'fillText', 'strokeText', 'fillRect', 'translate', 'scale']) {
     ctx[name] = (...args) => record(name, args);
   }
   for (const name of ['closePath', 'clearRect', 'strokeRect', 'drawImage', 'setLineDash', 'setTransform', 'transform']) {
@@ -138,6 +142,19 @@ function play(input) {
   }
   return { step, until, draw, engine, vfx, events, notes, shakes, get snap() { return snapshot; } };
 }
+
+test('all 25 roles draw upright HP at a nonzero insignia rotation phase', () => {
+  assert.equal(ROLE_CATALOG.length, 25);
+  for (const { key } of ROLE_CATALOG) {
+    const snapshot = MatchEngine.createScenarioEngine(`${key}:0`).snapshot();
+    const ball = snapshot.balls[0];
+    const { ctx, calls } = canvasSpy();
+    RoleVisualRegistry.get(key).drawBody(ctx, { ball, snapshot, time: 1.7, angle: 0.8 });
+    const labels = calls.filter((d) => d.op === 'fillText' && d.args[0] === String(Math.round(ball.hp)));
+    assert.equal(labels.length, 1, `${key} HP label`);
+    assert.ok(Math.abs(labels[0].rotation) < 1e-6, `${key} HP rotated ${labels[0].rotation} radians`);
+  }
+});
 
 test('real duel and six-ball brawl paint outlined damage, healing and callouts', () => {
   const duel = match('sword', 'vampire');
@@ -337,7 +354,7 @@ test('brew reactions consume a real pool and paint exactly one mix callout with 
   for (const [id, variant, text, color, radius, shake] of [
     ['brew:0', 'red_blue_explode', '爆燃', '#ff5056', 145, 4],
     ['brew:1', 'blue_gold_freeze', '冰封', '#53aaff', 133, 4],
-    ['brew:2', 'red_gold_extract', '萃取', '#ffda58', 161, 0],
+    ['brew:2', 'red_gold_extract', '萃取', '#ffda58', 133, 0],
   ]) {
     const g = play(id);
     assert.equal(g.snap.entities.potions[0].kind, 'potion');
@@ -354,6 +371,20 @@ test('brew reactions consume a real pool and paint exactly one mix callout with 
     assert.deepEqual(texts(frame).filter((s) => s === text || s === '投药'), [text]);
     assert.ok(paint(frame, 'stroke', color).some((d) => isArc(d, radius * (1 - 0.75 * 0.85))));
   }
+});
+
+test('brew extraction hits beyond its 133px ring but stops at 161px', () => {
+  const g = play(arrange(match('brew', 'time', 'time', 'time'), (balls) => {
+    const positions = [[100, 200], [300, 200], [460, 200], [300, 361]];
+    balls.forEach((b, i) => Object.assign(b, { x: positions[i][0], y: positions[i][1], vx: 0, vy: 0 }));
+    Object.assign(balls[0].roleState, { age: 299, phase: 2 });
+  }));
+  g.step(); // Gold pool at the nearest target.
+  const [, , inside, boundary] = g.snap.balls;
+  arrange(g.engine, ([caster]) => { caster.roleState.age = 299; });
+  const { balls } = g.step(); // Red reagent triggers extraction.
+  assert.equal(balls[2].hp, inside.hp - 6);
+  assert.equal(balls[3].hp, boundary.hp);
 });
 
 test('builder wall shatter and siege emit their own rings and cast audio', () => {
