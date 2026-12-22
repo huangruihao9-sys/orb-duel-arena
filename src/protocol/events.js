@@ -1,0 +1,274 @@
+// 事件流协议契约（Stage 2.0 冻结契约）。
+// 引擎每个固定步追加不可变语义事件，客户端的音频、震屏、VFX 与角色视觉钩子只消费本契约。
+// 事件名一律为全小写 snake_case（红线约束）；payload 一律为纯数值 / 枚举 / ID / 布尔，
+// 严禁任何中文展示文案（展示串由客户端角色模块按 telemetry 拼装）。
+// 覆盖：12 个生命周期与基础战斗事件 + 原 13 角色 30 个事件 + 扩展 12 角色 26 个事件。
+
+/**
+ * 全部事件类型（key 为大写蛇形常量名，值为全小写 snake_case 事件名，frozen）。
+ * 生命周期与基础战斗事件见架构文档 6.1；角色事件见 6.2。
+ */
+export const EVENT_TYPES = Object.freeze({
+  // 生命周期与基础战斗
+  ROUND_START: 'round_start',
+  WALL_BOUNCE: 'wall_bounce',
+  COLLISION_CHIP: 'collision_chip',
+  DAMAGE: 'damage',
+  HEAL: 'heal',
+  SHIELD_BLOCK: 'shield_block',
+  SHIELD_BREAK: 'shield_break',
+  TRAIL_RESET: 'trail_reset',
+  BALL_ELIMINATED: 'ball_eliminated',
+  MATCH_ENDED: 'match_ended',
+  INVULNERABLE_DEFLECT: 'invulnerable_deflect',
+  DEPLOYABLE_DESTROYED: 'deployable_destroyed',
+
+  // 原 13 角色
+  SWORD_SLASH: 'sword_slash',
+  SWORD_TIER_UP: 'sword_tier_up',
+  VAMPIRE_BITE: 'vampire_bite',
+  VAMPIRE_DRAIN: 'vampire_drain',
+  PORTAL_OPEN: 'portal_open',
+  PORTAL_WARP: 'portal_warp',
+  PORTAL_RESONATE: 'portal_resonate',
+  SHIELD_BASH: 'shield_bash',
+  GARDEN_SEED: 'garden_seed',
+  GARDEN_BLOOM: 'garden_bloom',
+  GARDEN_THORN_HIT: 'garden_thorn_hit',
+  FROST_LANCE: 'frost_lance',
+  FROST_FREEZE: 'frost_freeze',
+  FROST_SHATTER: 'frost_shatter',
+  LIGHTNING_STRIKE: 'lightning_strike',
+  LIGHTNING_SPARK_TRANSFER: 'lightning_spark_transfer',
+  LIGHTNING_SPARK_DETONATE: 'lightning_spark_detonate',
+  CHARM_CAST: 'charm_cast',
+  CHARM_HEARTBREAK: 'charm_heartbreak',
+  CHARM_TRAP_TRIGGER: 'charm_trap_trigger',
+  GRAVITY_WELL_SPAWN: 'gravity_well_spawn',
+  GRAVITY_WELL_COLLAPSE: 'gravity_well_collapse',
+  WIND_GUST_BURST: 'wind_gust_burst',
+  ROCK_DROP: 'rock_drop',
+  ROCK_IMPACT: 'rock_impact',
+  ROCK_AFTERSHOCK: 'rock_aftershock',
+  MAGNET_LAUNCH: 'magnet_launch',
+  MAGNET_LOCK: 'magnet_lock',
+  TIME_MARK: 'time_mark',
+  TIME_REWIND: 'time_rewind',
+
+  // 扩展 12 角色
+  EMBER_LOOP_DETONATE: 'ember_loop_detonate',
+  HIVE_SPAWN: 'hive_spawn',
+  HIVE_STING: 'hive_sting',
+  MIRROR_SUMMON: 'mirror_summon',
+  MIRROR_SWAP: 'mirror_swap',
+  MIRROR_SHATTER: 'mirror_shatter',
+  DICE_ROLL: 'dice_roll',
+  DICE_JACKPOT: 'dice_jackpot',
+  PLAGUE_INFECT: 'plague_infect',
+  PLAGUE_MUTATE: 'plague_mutate',
+  TIDE_WAVE: 'tide_wave',
+  PUPPET_LINK: 'puppet_link',
+  PUPPET_TRANSFER: 'puppet_transfer',
+  PUPPET_SNAP: 'puppet_snap',
+  SPLIT_DIVIDE: 'split_divide',
+  SPLIT_MERGE: 'split_merge',
+  SPLIT_SUCCEED: 'split_succeed',
+  RAGE_CHARGE: 'rage_charge',
+  RAGE_UNDYING: 'rage_undying',
+  BREW_THROW: 'brew_throw',
+  BREW_MIX: 'brew_mix',
+  BUILDER_WALL_PLACE: 'builder_wall_place',
+  BUILDER_WALL_SHATTER: 'builder_wall_shatter',
+  BUILDER_SIEGE_DETONATE: 'builder_siege_detonate',
+  GHOST_PHASE: 'ghost_phase',
+  GHOST_WISP: 'ghost_wisp',
+});
+
+/**
+ * 事件 payload 字段契约：事件名 → { 字段名: 类型标注 }（frozen）。
+ * 类型标注为 'number' | 'string' | 'boolean' | 'array' | 'null'，
+ * 可空字段用联合数组（如 ['number', 'null']）。所有事件都要求 tick（number）。
+ */
+export const EVENT_PAYLOAD_FIELDS = Object.freeze({
+  // 生命周期与基础战斗
+  round_start: Object.freeze({ tick: 'number', ballCount: 'number' }),
+  wall_bounce: Object.freeze({ tick: 'number', ballId: 'number', x: 'number', y: 'number', normalX: 'number', normalY: 'number' }),
+  collision_chip: Object.freeze({ tick: 'number', aId: 'number', bId: 'number', x: 'number', y: 'number', damage: 'number' }),
+  damage: Object.freeze({
+    tick: 'number',
+    sourceId: ['number', 'null'],
+    targetId: 'number',
+    amount: 'number',
+    rawAmount: 'number',
+    kind: 'string',
+    x: 'number',
+    y: 'number',
+    sourceRoleKey: ['string', 'null'],
+  }),
+  heal: Object.freeze({ tick: 'number', ballId: 'number', amount: 'number', x: 'number', y: 'number', sourceKind: 'string' }),
+  shield_block: Object.freeze({
+    tick: 'number',
+    targetId: 'number',
+    sourceId: ['number', 'null'],
+    absorbed: 'number',
+    parried: 'number',
+    remaining: 'number',
+    x: 'number',
+    y: 'number',
+  }),
+  shield_break: Object.freeze({
+    tick: 'number',
+    targetId: 'number',
+    sourceId: ['number', 'null'],
+    targetX: 'number',
+    targetY: 'number',
+    counterDamage: 'number',
+    x: 'number',
+    y: 'number',
+  }),
+  trail_reset: Object.freeze({ tick: 'number', ballId: 'number', reason: 'string' }),
+  ball_eliminated: Object.freeze({ tick: 'number', ballId: 'number', killerId: ['number', 'null'], factionId: 'string', x: 'number', y: 'number' }),
+  match_ended: Object.freeze({
+    tick: 'number',
+    winnerFactionId: ['string', 'null'],
+    winnerBallId: ['number', 'null'],
+    isDraw: 'boolean',
+  }),
+  invulnerable_deflect: Object.freeze({ tick: 'number', targetId: 'number', sourceId: ['number', 'null'], x: 'number', y: 'number' }),
+  deployable_destroyed: Object.freeze({
+    tick: 'number',
+    eid: 'number',
+    entityKind: 'string',
+    ownerId: ['number', 'null'],
+    destroyerId: ['number', 'null'],
+    x: 'number',
+    y: 'number',
+  }),
+
+  // 原 13 角色
+  sword_slash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', x: 'number', y: 'number', damage: 'number', tier: 'number' }),
+  sword_tier_up: Object.freeze({ tick: 'number', ballId: 'number', tier: 'number', stacks: 'number' }),
+  vampire_bite: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number' }),
+  vampire_drain: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', amount: 'number', reserveBalance: 'number' }),
+  portal_open: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
+  portal_warp: Object.freeze({ tick: 'number', ballId: 'number', fromEid: 'number', toEid: 'number', fromX: 'number', fromY: 'number', toX: 'number', toY: 'number' }),
+  portal_resonate: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', bonusDamage: 'number' }),
+  shield_bash: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', cost: 'number', damage: 'number', x: 'number', y: 'number' }),
+  garden_seed: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
+  garden_bloom: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', radius: 'number', damage: 'number', heal: 'number' }),
+  garden_thorn_hit: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', eid: 'number', damage: 'number', heal: 'number' }),
+  frost_lance: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number' }),
+  frost_freeze: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number', chillStacksCleared: 'number' }),
+  frost_shatter: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', fracturedBonus: 'boolean', lowHpBonus: 'number' }),
+  lightning_strike: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number' }),
+  lightning_spark_transfer: Object.freeze({ tick: 'number', fromBallId: 'number', toBallId: 'number', detonateAtTick: 'number' }),
+  lightning_spark_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', wallTriggered: 'boolean', x: 'number', y: 'number' }),
+  charm_cast: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', durationTicks: 'number', speedMultiplier: 'number' }),
+  charm_heartbreak: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', damage: 'number', shieldRatioDamage: 'number' }),
+  charm_trap_trigger: Object.freeze({ tick: 'number', targetId: 'number', eid: 'number', durationTicks: 'number' }),
+  gravity_well_spawn: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', pullRadius: 'number' }),
+  gravity_well_collapse: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', damage: 'number', coreBonus: 'number' }),
+  wind_gust_burst: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', speedMultiplier: 'number', primaryDamage: 'number' }),
+  rock_drop: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', impactDelayTicks: 'number' }),
+  rock_impact: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', x: 'number', y: 'number', innerDamage: 'number', outerDamage: 'number' }),
+  rock_aftershock: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number' }),
+  magnet_launch: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', targetId: 'number', outboundDamage: 'number', returnDamage: 'number' }),
+  magnet_lock: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', cooldownReductionTicks: 'number' }),
+  time_mark: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', delayTicks: 'number' }),
+  time_rewind: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number', selfHeal: 'number', extraDamage: 'number' }),
+
+  // 扩展 12 角色
+  ember_loop_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number', affectedIds: 'array' }),
+  hive_spawn: Object.freeze({ tick: 'number', ballId: 'number', beeEids: 'array' }),
+  hive_sting: Object.freeze({ tick: 'number', beeEid: 'number', targetId: 'number', damage: 'number' }),
+  mirror_summon: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', durationTicks: 'number' }),
+  mirror_swap: Object.freeze({ tick: 'number', ballId: 'number', fromX: 'number', fromY: 'number', toX: 'number', toY: 'number', damageReductionRatio: 'number' }),
+  mirror_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', shardCount: 'number' }),
+  dice_roll: Object.freeze({ tick: 'number', ballId: 'number', face: 'number', streak: 'number' }),
+  dice_jackpot: Object.freeze({ tick: 'number', ballId: 'number', bonusShield: 'number', coinCount: 'number', damagePerCoin: 'number' }),
+  plague_infect: Object.freeze({ tick: 'number', sourceId: 'number', targetId: 'number', durationTicks: 'number', damagePerSecond: 'number' }),
+  plague_mutate: Object.freeze({ tick: 'number', sourceId: 'number', infectedCount: 'number', damagePerSecond: 'number' }),
+  tide_wave: Object.freeze({ tick: 'number', ballId: 'number', direction: 'number', damage: 'number' }),
+  puppet_link: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', eid: 'number', durationTicks: 'number', transferRatio: 'number' }),
+  puppet_transfer: Object.freeze({ tick: 'number', sourceId: 'number', relayId: 'number', targetId: 'number', transferredDamage: 'number' }),
+  puppet_snap: Object.freeze({ tick: 'number', ballId: 'number', aId: 'number', bId: 'number', snapDamage: 'number' }),
+  split_divide: Object.freeze({ tick: 'number', ballId: 'number', thresholdRatio: 'number', childIds: 'array' }),
+  split_merge: Object.freeze({ tick: 'number', ballId: 'number', healedAmount: 'number' }),
+  split_succeed: Object.freeze({ tick: 'number', predecessorId: 'number', successorId: 'number' }),
+  rage_charge: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', bonusDamage: 'number' }),
+  rage_undying: Object.freeze({ tick: 'number', ballId: 'number', hpLeft: 'number', invulnerableTicks: 'number' }),
+  brew_throw: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', reagentIndex: 'number', x: 'number', y: 'number' }),
+  brew_mix: Object.freeze({ tick: 'number', ballId: 'number', aEid: 'number', bEid: 'number', mixKind: 'string' }),
+  builder_wall_place: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', wallCount: 'number' }),
+  builder_wall_shatter: Object.freeze({ tick: 'number', ballId: 'number', eid: 'number', splashDamage: 'number' }),
+  builder_siege_detonate: Object.freeze({ tick: 'number', ballId: 'number', damage: 'number' }),
+  ghost_phase: Object.freeze({ tick: 'number', ballId: 'number', durationTicks: 'number' }),
+  ghost_wisp: Object.freeze({ tick: 'number', ballId: 'number', targetId: 'number', damage: 'number' }),
+});
+
+/** 基础事件工厂：校验类型与 payload 后返回冻结的 plain object。 */
+export function createEvent(type, payload = {}) {
+  const errors = validateEvent({ type, ...payload });
+  if (errors.length) throw new TypeError(`invalid ${String(type)} event: ${errors.join('; ')}`);
+  return Object.freeze({ type, ...payload });
+}
+
+/** 每个事件类型的具名工厂映射：事件名 → (payload) => 冻结事件对象（frozen）。 */
+export const EVENT_FACTORIES = Object.freeze(
+  Object.fromEntries(
+    Object.values(EVENT_TYPES).map((type) => [type, (payload) => createEvent(type, payload)]),
+  ),
+);
+
+const FIELD_TYPE_CHECKS = {
+  number: (value) => typeof value === 'number' && Number.isFinite(value),
+  string: (value) => typeof value === 'string',
+  boolean: (value) => typeof value === 'boolean',
+  array: (value) => Array.isArray(value),
+  null: (value) => value === null,
+};
+
+/**
+ * 校验事件对象：type 必须在 EVENT_TYPES 中、payload 必须满足 EVENT_PAYLOAD_FIELDS。
+ * @param {object} event 形如 { type, ...payload } 的事件对象。
+ * @returns {string[]} 违规描述数组，空数组表示通过。
+ */
+export function validateEvent(event) {
+  if (event == null || typeof event !== 'object' || Array.isArray(event)) {
+    return [`event must be a plain object, got ${event === null ? 'null' : typeof event}`];
+  }
+  const { type, ...payload } = event;
+  if (typeof type !== 'string') return ['event.type must be a string'];
+  const fieldSpec = EVENT_PAYLOAD_FIELDS[type];
+  if (!fieldSpec) {
+    return [`event.type "${type}" is not a known event (must be one of EVENT_TYPES values)`];
+  }
+  const errors = [];
+  for (const [field, typeSpec] of Object.entries(fieldSpec)) {
+    const allowed = Array.isArray(typeSpec) ? typeSpec : [typeSpec];
+    const value = payload[field];
+    if (value === undefined) {
+      errors.push(`missing field "${field}"`);
+      continue;
+    }
+    if (!allowed.some((kind) => FIELD_TYPE_CHECKS[kind](value))) {
+      errors.push(`field "${field}" must be ${allowed.join('|')}, got ${describeValue(value)}`);
+    }
+  }
+  const knownFields = Object.keys(fieldSpec);
+  const unknownKeys = Object.keys(payload).filter((key) => !knownFields.includes(key));
+  for (const key of unknownKeys) errors.push(`unknown field "${key}" for ${type}`);
+  return errors;
+}
+
+/** 校验失败时抛出 TypeError。 */
+export function assertValidEvent(event) {
+  const errors = validateEvent(event);
+  if (errors.length) throw new TypeError(`invalid event: ${errors.join('; ')}`);
+}
+
+function describeValue(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
