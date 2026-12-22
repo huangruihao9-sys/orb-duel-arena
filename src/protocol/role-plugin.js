@@ -47,6 +47,30 @@ import { ROLE_BY_KEY } from '../config/catalog.js';
  * @property {function(object, EngineRoleContext): object} getTelemetry
  *   返回语言无关的纯数值 telemetry（结构必须满足 src/protocol/snapshot.js 的
  *   ROLE_TELEMETRY_FIELDS 中该角色的字段契约；kind 恒等于 roleKey）。
+ * @property {function(object, EngineRoleContext): void} [onPreMove]
+ *   可选：每固定步移动求解前调用（改写速度、施加移动类状态等）。
+ * @property {function(object, EngineRoleContext): number} [getSpeedMultiplier]
+ *   可选：返回本球本步速度倍率（有限数字；不改变时返回 1）。
+ * @property {function(object, object, EngineRoleContext): void} [applyFieldForce]
+ *   可选：对本球施加场地力（黑洞牵引、浪头推动、蜂蜜阻滞等）。
+ * @property {function(object, object, EngineRoleContext): (object|void)} [resolveBarriers]
+ *   可选：移动求解时解析角色自有屏障（墙/门等），可返回修订后的位移结果（纯数据）。
+ * @property {function(object, string, EngineRoleContext): void} [onBoundary]
+ *   可选：本球触及场地边界时调用（第二参数为边界标识）。
+ * @property {function(object, object, EngineRoleContext): boolean} [canCollideWithBall]
+ *   可选：碰撞资格判定（如幽灵虚化穿人），返回 false 则本步跳过与该球的碰撞。
+ * @property {function(object, EngineRoleContext): void} [onControlEnded]
+ *   可选：施加在本球上的控制（魅惑/抓取/击退等）结束时调用。
+ * @property {function(object, EngineRoleContext): void} [onDeployablePurge]
+ *   可选：本球自有可摧毁实体被批量清除（淘汰/对局重置）时调用。
+ * @property {function(object, EngineRoleContext): void} [onPostStep]
+ *   可选：本固定步全部结算完成后的收尾钩子。
+ * @property {number} [touchPriority]
+ *   可选：接触/先手结算优先级（有限数字，数值大者优先结算）。
+ * @property {number} [clashPriority]
+ *   可选：对撞（clash）结算优先级（有限数字）。
+ * @property {number} [tickOrder]
+ *   可选：onTick 在同一固定步内的执行排序（有限数字）。
  */
 
 /**
@@ -64,8 +88,25 @@ import { ROLE_BY_KEY } from '../config/catalog.js';
  *   第一个参数为 2D 画布上下文，第二个参数为帧数据 { ball, snapshot, palette, time }。
  * @property {function(object, object): void} [drawUnderlay]
  *   可选：在 L1 绘制该角色的地面区域（火径、蜂蜜、风轨等）。
+ * @property {function(object, object): void} [drawEntity]
+ *   可选：绘制该角色自有的场地实体（门、墙、蜂巢、药瓶等）。
+ * @property {function(object, object): void} [drawForeground]
+ *   可选：在前景绘制装饰层（弹壳碎片、灵火尾迹等）。
  * @property {function(object, object): void} [drawOverlay]
  *   可选：在 L5 绘制该角色的状态覆盖层（护盾环、火花光环、牵线张力抖动等）。
+ * @property {function(object): string} [formatDemoBadge]
+ *   可选：为选角 #demo-state 格式化徽标读数（如 "血库 3/6"、"12 层"）。
+ * @property {function(object): boolean} [topPassWhen]
+ *   可选：返回该角色本帧是否需要最上层朝向解算（方向性武器/徽记）。
+ * @property {object} [portrait]
+ *   可选：肖像布局元数据（plain object，字段 scale / offsetX / offsetY 均为有限数字）。
+ * @property {boolean} [needsTargetAngle]
+ *   可选：该角色的视觉是否依赖最近敌人朝向角（O(1) 朝向解算开关）。
+ * @property {object} [audioProfile]
+ *   可选：音效特征元数据（plain object 纯值，供客户端音频合成器读取）。
+ * @property {object} [palette]
+ *   可选：单文件插件自包含配色元数据（plain object，可含 bodyFill / uiText /
+ *   innerFace 等纯色值字段），仅供该角色视觉插件本地使用，严禁回流引擎或快照。
  */
 
 /** EngineRolePlugin 必填钩子清单。 */
@@ -80,9 +121,50 @@ export const ENGINE_ROLE_PLUGIN_HOOKS = Object.freeze([
   'getTelemetry',
 ]);
 
-/** ClientRoleVisualPlugin 的必填项与可选项清单。 */
+/** EngineRolePlugin 合法可选钩子清单（存在时必须是函数）。 */
+export const ENGINE_ROLE_PLUGIN_OPTIONAL_HOOKS = Object.freeze([
+  'onPreMove',
+  'getSpeedMultiplier',
+  'applyFieldForce',
+  'resolveBarriers',
+  'onBoundary',
+  'canCollideWithBall',
+  'onControlEnded',
+  'onDeployablePurge',
+  'onPostStep',
+]);
+
+/** EngineRolePlugin 合法可选优先级元数据（存在时必须是有限数字）。 */
+export const ENGINE_ROLE_PLUGIN_OPTIONAL_PRIORITIES = Object.freeze(['touchPriority', 'clashPriority', 'tickOrder']);
+
+/** ClientRoleVisualPlugin 的必填项清单。 */
 export const CLIENT_ROLE_VISUAL_REQUIRED_KEYS = Object.freeze(['roleKey', 'formatTelemetry', 'drawBody']);
-export const CLIENT_ROLE_VISUAL_OPTIONAL_KEYS = Object.freeze(['drawUnderlay', 'drawOverlay']);
+
+/** ClientRoleVisualPlugin 合法可选钩子函数清单（存在时必须是函数）。 */
+export const CLIENT_ROLE_VISUAL_OPTIONAL_HOOKS = Object.freeze([
+  'drawUnderlay',
+  'drawEntity',
+  'drawForeground',
+  'drawOverlay',
+  'formatDemoBadge',
+  'topPassWhen',
+]);
+
+/** ClientRoleVisualPlugin 合法可选元数据字段清单。 */
+export const CLIENT_ROLE_VISUAL_OPTIONAL_METADATA = Object.freeze(['portrait', 'needsTargetAngle', 'audioProfile', 'palette']);
+
+/** ClientRoleVisualPlugin 全部合法可选字段（钩子 + 元数据，frozen）。 */
+export const CLIENT_ROLE_VISUAL_OPTIONAL_KEYS = Object.freeze([
+  ...CLIENT_ROLE_VISUAL_OPTIONAL_HOOKS,
+  ...CLIENT_ROLE_VISUAL_OPTIONAL_METADATA,
+]);
+
+/** 校验 plain object（非数组、原型为 Object.prototype 或 null）。 */
+function isPlainObject(value) {
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
 
 /**
  * 注册前校验引擎侧角色插件。
@@ -102,7 +184,22 @@ export function validateEngineRolePlugin(plugin) {
   for (const hook of ENGINE_ROLE_PLUGIN_HOOKS) {
     if (typeof plugin[hook] !== 'function') errors.push(`plugin.${hook} must be a function`);
   }
-  const knownKeys = new Set(['roleKey', ...ENGINE_ROLE_PLUGIN_HOOKS]);
+  for (const hook of ENGINE_ROLE_PLUGIN_OPTIONAL_HOOKS) {
+    if (plugin[hook] !== undefined && typeof plugin[hook] !== 'function') {
+      errors.push(`plugin.${hook} must be a function when provided`);
+    }
+  }
+  for (const priority of ENGINE_ROLE_PLUGIN_OPTIONAL_PRIORITIES) {
+    if (plugin[priority] !== undefined && (typeof plugin[priority] !== 'number' || !Number.isFinite(plugin[priority]))) {
+      errors.push(`plugin.${priority} must be a finite number when provided`);
+    }
+  }
+  const knownKeys = new Set([
+    'roleKey',
+    ...ENGINE_ROLE_PLUGIN_HOOKS,
+    ...ENGINE_ROLE_PLUGIN_OPTIONAL_HOOKS,
+    ...ENGINE_ROLE_PLUGIN_OPTIONAL_PRIORITIES,
+  ]);
   for (const key of Object.keys(plugin)) {
     if (!knownKeys.has(key)) errors.push(`unknown engine plugin field "${key}"`);
   }
@@ -128,12 +225,37 @@ export function validateClientRoleVisualPlugin(plugin) {
       errors.push(`plugin.${key} must be a function`);
     }
   }
-  for (const key of CLIENT_ROLE_VISUAL_OPTIONAL_KEYS) {
+  for (const key of CLIENT_ROLE_VISUAL_OPTIONAL_HOOKS) {
     if (plugin[key] !== undefined && typeof plugin[key] !== 'function') {
       errors.push(`plugin.${key} must be a function when provided`);
     }
   }
-  const knownKeys = new Set([...CLIENT_ROLE_VISUAL_REQUIRED_KEYS, ...CLIENT_ROLE_VISUAL_OPTIONAL_KEYS]);
+  if (plugin.needsTargetAngle !== undefined && typeof plugin.needsTargetAngle !== 'boolean') {
+    errors.push('plugin.needsTargetAngle must be a boolean when provided');
+  }
+  if (plugin.portrait !== undefined) {
+    if (!isPlainObject(plugin.portrait)) {
+      errors.push('plugin.portrait must be a plain object when provided');
+    } else {
+      const knownPortraitKeys = ['scale', 'offsetX', 'offsetY'];
+      for (const key of Object.keys(plugin.portrait)) {
+        if (!knownPortraitKeys.includes(key)) errors.push(`unknown portrait field "${key}"`);
+      }
+      for (const key of knownPortraitKeys) {
+        const value = plugin.portrait[key];
+        if (typeof value !== 'number' || !Number.isFinite(value)) {
+          errors.push(`plugin.portrait.${key} must be a finite number`);
+        }
+      }
+    }
+  }
+  if (plugin.audioProfile !== undefined && !isPlainObject(plugin.audioProfile)) {
+    errors.push('plugin.audioProfile must be a plain object when provided');
+  }
+  if (plugin.palette !== undefined && !isPlainObject(plugin.palette)) {
+    errors.push('plugin.palette must be a plain object when provided');
+  }
+  const knownKeys = new Set(['roleKey', ...CLIENT_ROLE_VISUAL_REQUIRED_KEYS, ...CLIENT_ROLE_VISUAL_OPTIONAL_KEYS]);
   for (const key of Object.keys(plugin)) {
     if (!knownKeys.has(key)) errors.push(`unknown client visual plugin field "${key}"`);
   }

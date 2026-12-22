@@ -3,7 +3,12 @@
 // 不允许 Set、Map、函数、class 实例、循环引用；字段遵循本文件白名单。
 // 快照主体列表叫 balls[]，唯一阵营字段叫 factionId（严禁冗余 teamId）。
 // telemetry 一律纯数值 / 枚举 / 布尔（严禁中文展示文案），客户端负责拼装显示串。
-import { BALL_RADIUS, BALL_STATUS_FIELDS, MATCH_MODES } from '../config/constants.js';
+import {
+  BALL_RADIUS,
+  BALL_STATUS_FIELDS,
+  MATCH_MODES,
+  NULLABLE_BALL_STATUS_FIELDS,
+} from '../config/constants.js';
 import { ROLE_BY_KEY } from '../config/catalog.js';
 
 /** 快照 schema 版本。结构变更必须递增并同步校验器。 */
@@ -47,9 +52,13 @@ export const BALL_SNAPSHOT_FIELDS = Object.freeze([
 /**
  * 场地实体集合的完整键名单（frozen）：
  * - 通用实体：beams（传送门光束）、shards（冰晶/碎片/飞胞等投射物）、wells（黑洞）、
- *   gusts（阵风/浪潮）、boulders（陨石/爆骰）、links（傀儡牵线）、missiles（追踪/回旋投射物）。
+ *   gusts（阵风/浪潮）、boulders（陨石/爆骰）、links（傀儡牵线）、missiles（追踪/回旋投射物，
+ *   含磁刃、空中炼金瓶、蜂群女王的工蜂（kind: 'bee'））。
  * - 角色场地原语：portals、thorns、walls、flames、honey、potions、mirrors、subOrbs、
  *   faults、heartTraps、timeMarks。
+ * 口径约定：御风使（legacyId 9）的约 24 点风轨轨迹不作为场地实体，固定存放在
+ * ball.roleState.wake（Array<{ x, y, age }>，纯数值点列）；蜂群女王的工蜂统一归入
+ * entities.missiles（kind: 'bee'）。
  * 每条记录全部为纯 ID 引用（eid / ownerId / ownerSlotIndex / progress + 各自数值字段），
  * 严禁持有对球体或其他实体的对象引用。
  */
@@ -97,23 +106,23 @@ export const LINK_SNAPSHOT_FIELDS = Object.freeze([
  * - portal：传送门数量、下一扇门的剩余整秒
  * - shield：护盾值、当前盾击伤害
  * - garden：荆棘株数、下次播种剩余 tick、是否暂停（场上无行动）
- * - frost：冰晶发射剩余 tick、是否暂停
+ * - frost：冰晶发射剩余 tick、是否处于慢充（被吸血吸附时蓄力降为 1/8，与 gravity.chargingSlow 同名对齐）
  * - lightning：雷击剩余 tick（火花倒计时见 status.sparkTicks）
  * - charm：魅惑冷却剩余 tick、是否暂停
  * - gravity：黑洞冷却剩余 tick、是否处于慢充（持球吸附态）
  * - wind：风轨就绪剩余 tick（≥0；0 表示已布下）
  * - rock：落岩冷却剩余 tick、地裂是否激活
  * - magnet：出刃冷却剩余 tick、飞刃是否回程（null = 场上无刃）、刃是否就绪
- * - time：时印剩余 tick（null = 无时印）、回溯冷却剩余 tick、是否暂停
+ * - time：时印剩余 tick（null = 无时印）、回溯冷却剩余 tick、是否暂停、待结算回血量
  * - ember：火径段数
  * - hive：蜂群数量、下次孵化剩余 tick
  * - mirror：镜像是否在场、下次映照剩余 tick
- * - dice：当前骰面（null = 未掷）、下次掷骰剩余 tick
+ * - dice：当前骰面（null = 未掷）、下次掷骰剩余 tick、当前护盾值
  * - plague：感染人数、下次播毒剩余 tick
- * - tide：潮向（0 = 涨潮，1 = 退潮）、换潮剩余 tick
+ * - tide：潮向（flow = 1 涨潮左→右 / flow = -1 退潮右→左，与 tide_wave.direction 完全一致）、换潮剩余 tick
  * - puppet：下次牵线剩余 tick
  * - split：子球数量、下次裂变剩余 tick
- * - rage：是否嗜血（生命低于阈值回血态）、下次猛冲剩余 tick
+ * - rage：是否嗜血（生命低于阈值回血态）、下次猛冲剩余 tick、不屈无敌剩余 tick
  * - brew：当前药剂序号（0 = 红，1 = 蓝，2 = 金）、下次投药剩余 tick
  * - builder：墙数量、围城是否收拢、下次建墙剩余 tick
  * - ghost：虚化剩余 tick、下次虚化剩余 tick
@@ -124,23 +133,23 @@ export const ROLE_TELEMETRY_FIELDS = Object.freeze({
   portal: Object.freeze({ kind: 'string', gateCount: 'number', nextGateSeconds: 'number' }),
   shield: Object.freeze({ kind: 'string', shield: 'number', bashDamage: 'number' }),
   garden: Object.freeze({ kind: 'string', plantCount: 'number', sowTicksRemaining: 'number', paused: 'boolean' }),
-  frost: Object.freeze({ kind: 'string', lanceTicksRemaining: 'number', paused: 'boolean' }),
+  frost: Object.freeze({ kind: 'string', lanceTicksRemaining: 'number', chargingSlow: 'boolean' }),
   lightning: Object.freeze({ kind: 'string', strikeTicksRemaining: 'number' }),
   charm: Object.freeze({ kind: 'string', castTicksRemaining: 'number', paused: 'boolean' }),
   gravity: Object.freeze({ kind: 'string', wellTicksRemaining: 'number', chargingSlow: 'boolean' }),
   wind: Object.freeze({ kind: 'string', wakeTicksRemaining: 'number' }),
   rock: Object.freeze({ kind: 'string', dropTicksRemaining: 'number', faultActive: 'boolean' }),
   magnet: Object.freeze({ kind: 'string', bladeTicksRemaining: 'number', discReturning: ['boolean', 'null'], bladeReady: 'boolean' }),
-  time: Object.freeze({ kind: 'string', markTicksRemaining: ['number', 'null'], rewindTicksRemaining: 'number', paused: 'boolean' }),
+  time: Object.freeze({ kind: 'string', markTicksRemaining: ['number', 'null'], rewindTicksRemaining: 'number', paused: 'boolean', pendingHeal: 'number' }),
   ember: Object.freeze({ kind: 'string', trailCount: 'number' }),
   hive: Object.freeze({ kind: 'string', beeCount: 'number', hatchTicksRemaining: 'number' }),
   mirror: Object.freeze({ kind: 'string', mirrorActive: 'boolean', castTicksRemaining: 'number' }),
-  dice: Object.freeze({ kind: 'string', face: ['number', 'null'], rollTicksRemaining: 'number' }),
+  dice: Object.freeze({ kind: 'string', face: ['number', 'null'], rollTicksRemaining: 'number', shield: 'number' }),
   plague: Object.freeze({ kind: 'string', infectedCount: 'number', spreadTicksRemaining: 'number' }),
   tide: Object.freeze({ kind: 'string', flow: 'number', tideTicksRemaining: 'number' }),
   puppet: Object.freeze({ kind: 'string', castTicksRemaining: 'number' }),
   split: Object.freeze({ kind: 'string', orbCount: 'number', fissionTicksRemaining: 'number' }),
-  rage: Object.freeze({ kind: 'string', bloodthirsting: 'boolean', dashTicksRemaining: 'number' }),
+  rage: Object.freeze({ kind: 'string', bloodthirsting: 'boolean', dashTicksRemaining: 'number', undyingTicksRemaining: 'number' }),
   brew: Object.freeze({ kind: 'string', reagentIndex: 'number', throwTicksRemaining: 'number' }),
   builder: Object.freeze({ kind: 'string', wallCount: 'number', siegeCollapsing: 'boolean', buildTicksRemaining: 'number' }),
   ghost: Object.freeze({ kind: 'string', phaseTicksRemaining: 'number', castTicksRemaining: 'number' }),
@@ -205,7 +214,9 @@ export function createBallSnapshot({
   roleState = {},
   telemetry,
 }) {
-  const zeroStatus = Object.fromEntries(BALL_STATUS_FIELDS.map((field) => [field, field === 'charmedById' ? null : 0]));
+  const zeroStatus = Object.fromEntries(
+    BALL_STATUS_FIELDS.map((field) => [field, NULLABLE_BALL_STATUS_FIELDS.includes(field) ? null : 0]),
+  );
   const ball = {
     id,
     slotIndex,
@@ -421,10 +432,10 @@ function validateBallSnapshot(ball) {
       if (!BALL_STATUS_FIELDS.includes(key)) errors.push(`unknown ball.status field "${key}"`);
     }
     for (const field of BALL_STATUS_FIELDS) {
-      const expectedNull = field === 'charmedById';
+      const nullable = NULLABLE_BALL_STATUS_FIELDS.includes(field);
       const value = status[field];
-      if (expectedNull ? value !== null && !Number.isInteger(value) : !Number.isInteger(value) || value < 0) {
-        errors.push(`ball.status.${field} must be ${expectedNull ? 'an integer or null' : 'a non-negative integer'}`);
+      if (nullable ? value !== null && !Number.isInteger(value) : !Number.isInteger(value) || value < 0) {
+        errors.push(`ball.status.${field} must be ${nullable ? 'an integer or null' : 'a non-negative integer'}`);
       }
     }
   }
