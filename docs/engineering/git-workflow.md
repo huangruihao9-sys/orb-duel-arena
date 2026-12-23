@@ -1,35 +1,37 @@
 # Engineering Git Workflow & Ownership Contract
 
-> Canonical Repository: `huangruihao9-sys/orb-duel-arena` (`origin`)
-> Upstream Read-Only Reference: `sakura2205/orb-duel` (`upstream`, push disabled)
+> The canonical repository is `sakura2205/orb-duel` (`origin` in a direct clone).
 
 ## 1. Repository & Remote Policy
 
-1. **Always target `origin` (`huangruihao9-sys/orb-duel-arena`)** for pushes, branches, tags, issues, and pull requests.
-2. **Never push to `upstream`** (`sakura2205/orb-duel` is kept strictly as a read-only reference).
-3. Always pass `--repo huangruihao9-sys/orb-duel-arena` explicitly to every `gh` CLI invocation to prevent accidental targeting of upstream.
+1. Push topic branches to `origin` when you have write access to `sakura2205/orb-duel`. Fork contributors push topic branches to their own fork.
+2. Open pull requests against `main` in the canonical repository.
+3. Pass `--repo sakura2205/orb-duel` to `gh` commands that target the canonical repository.
 
 ---
 
 ## 2. Branch Topology & Milestone Tags
 
 ```text
-main (protected release branch — NEVER commit directly)
+main (protected release branch)
  ├── tag: v0.1.0-baseline (immutable baseline at commit 7ce5330)
- ├── refactor/phase1-foundation (Phase 1 & 2 integration branch)
+ ├── refactor/phase1-foundation (historical Phase 1 & 2 integration branch)
  │    ├── chore/engineering-bootstrap   (Stage 2.0: hygiene, gates, CI, finalized docs)
  │    ├── refactor/p2-0-contracts       (Stage 2.0/2.1: src/config & src/protocol contracts)
  │    ├── refactor/p2-1-engine          (Stage 2.1: deterministic src/engine & 25 role plugins)
  │    ├── refactor/p2-1-client          (Stage 2.1: CSS system, 8-layer renderer, client roles/UI)
  │    └── refactor/p2-2-integration     (Stage 2.2: wire src/main.js, remove legacy dirs, full QA)
- └── tag: v0.2.0-foundation (tagged on main after Stage 2 integration & full 4-layer verification)
+ ├── tag: v0.2.0-foundation (Stage 2 integration and full 4-layer verification)
+ ├── tag: v0.2.1 (combat VFX, audio, UI, and scenario parity)
+ └── tag: v2.0.0 (refactored architecture release)
 ```
 
 ### Branch Rules
-- `main`: Protected release branch. Updated only via reviewed, green-CI PR from `refactor/phase1-foundation` (or explicit release branches). Never direct-commit or force-push.
-- `v0.1.0-baseline`: Immutable reference tag pinned to `7ce5330` for statistical equivalence benchmarking and visual regression comparison.
-- `refactor/phase1-foundation`: Integration branch collecting Stage 2 child worktree PRs.
-- Child worktree branches (`chore/*`, `refactor/*`, `feat/*`, `fix/*`): Isolated per-worker branches branched off `refactor/phase1-foundation` and merged back via PR.
+
+- Create topic branches (`chore/*`, `refactor/*`, `feat/*`, `fix/*`) from `main` and use separate worktrees for parallel work.
+- Update `main` only through reviewed PRs that have passed all CI checks.
+- Keep `v0.1.0-baseline` pinned to `7ce5330` for statistical equivalence benchmarking and visual regression comparison.
+- Open a release PR into `main` with the version metadata and docs. After it merges, tag the release commit on `main`, push the tag to `origin`, and publish a GitHub Release for that tag.
 
 ---
 
@@ -57,7 +59,7 @@ Before pushing any branch or requesting PR merge:
    - `npm test`: runs the complete native `node --test` suite (baseline gameplay/UI tests + `serve.test.js` + `check-deps.test.js` + new Stage 2 unit/counterplay tests).
 2. **GitHub Actions CI (`.github/workflows/ci.yml`)**:
    - Runs `npm run verify` on `ubuntu-latest` across Node `20` and `22`.
-   - PRs into `refactor/phase1-foundation` or `main` MUST have green CI checks across the full matrix before merge.
+   - PRs into `main` MUST have green CI checks across the full matrix before merge.
 3. **Zero External Dependencies**:
    - `package.json` MUST NOT introduce `dependencies` or `devDependencies` without explicit owner approval.
 
