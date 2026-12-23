@@ -1,16 +1,16 @@
 # 小球对决 · Orb Duel Arena（电子斗蛐蛐）
 
-[在线游玩](https://huangruihao9-sys.github.io/orb-duel-arena/) · [玩法介绍](#玩法介绍) · [角色图鉴](#角色介绍) · [编码标准](#编码标准与工程规范)
+[在线游玩](https://sakura2205.github.io/orb-duel/) · [玩法介绍](#玩法介绍) · [角色图鉴](#角色介绍) · [编码标准](#编码标准与工程规范)
 
 零外部依赖的原生 ESM + Canvas 2D + Web Audio 2～8 球自动对战竞技场：前后端（内核与表现）彻底解耦、可确定性无头模拟、25 角色插件化可扩容。
 
 ```sh
-git clone https://github.com/huangruihao9-sys/orb-duel-arena.git
-cd orb-duel-arena
+git clone https://github.com/sakura2205/orb-duel.git
+cd orb-duel
 npm start        # 打开 http://127.0.0.1:8080/（Node >= 20，无需 npm install）
 ```
 
-全量工程门禁验证（语法检查 + 分层依赖审计 + 全部 96 项测试，测试全程无头、不需要浏览器）：
+全量工程门禁验证（语法检查 + 分层依赖审计 + 全部 126 项测试，测试全程无头、不需要浏览器）：
 
 ```sh
 npm run verify
@@ -158,7 +158,7 @@ src/
 ├── client/       # 浏览器表现层（design / runtime / vfx / audio / feedback / render / roles / ui）
 └── main.js       # 组合根 boot(root)
 styles/           # tokens → base → arena → picker → rules 五层样式
-tests/            # node --test 全量测试（96 项，无头运行）
+tests/            # node --test 全量测试（126 项，无头运行）
 tools/            # 静态服务、语法检查、依赖审计（serve / check-syntax / check-deps）
 docs/             # 架构 / 设计 / 工程文档
 ```
@@ -201,13 +201,14 @@ docs/             # 架构 / 设计 / 工程文档
 
 ### Git 工作流、提交规范与验收门禁
 
-- **分支模型**：`main` 为受保护发布主干（严禁直接 commit），仅接受绿 CI 的 PR 合并；tag `v0.1.0-baseline`（`7ce5330`）为不可变原版基线；功能/重构在独立 worktree 分支（`feat/*`、`fix/*`、`refactor/*`、`chore/*`）上进行并经 PR 合回 [refactor/phase1-foundation](https://github.com/huangruihao9-sys/orb-duel-arena/tree/refactor/phase1-foundation)。
+- `main` 是受保护的发布主干。功能与重构在独立 worktree 分支（`feat/*`、`fix/*`、`refactor/*`、`chore/*`）上进行，通过评审且 CI 全绿后经 PR 合入 `main`。
+- `v0.1.0-baseline` 固定指向原版基线提交 `7ce5330`。`v2.0.0` 发布重构后的分层架构。
 - **提交格式**：Conventional Commits —— `<type>(<scope>): <祈使句摘要>`，type 限 `feat | fix | refactor | docs | test | chore | ci`，按域原子提交（工程门禁、CI 工作流、文档分开提交）。
 - **合并前强制门禁**：
-  1. 本地 `npm run verify` 100% 通过：`check:syntax` + `check:deps` + `node --test` 全量 96 项测试；
+  1. 本地 `npm run verify` 100% 通过：`check:syntax` + `check:deps` + `node --test` 全量 126 项测试；
   2. GitHub Actions CI（`ubuntu-latest`，Node 20 & 22 双矩阵）执行同一命令并全绿；
   3. 视觉/UI 改动必须过 5 视口真浏览器复检：`1440×900`、`1280×720`、`900×760`、`390×844`、`844×390`。
-- **远程策略**：推送、分支、tag、PR 一律指向 `origin`（`huangruihao9-sys/orb-duel-arena`）；`gh` 命令显式带 `--repo huangruihao9-sys/orb-duel-arena`；绝不推送 `upstream`（只读参考）。
+- `sakura2205/orb-duel` 是正式仓库，直接克隆时远程名为 `origin`。通过 Fork 贡献时，将分支推送到自己的仓库，并向正式仓库的 `main` 提交 PR。针对正式仓库的 `gh` 命令使用 `--repo sakura2205/orb-duel`。
 
 ### 深度文档索引
 
@@ -219,6 +220,6 @@ docs/             # 架构 / 设计 / 工程文档
 
 ## 发布自己的 GitHub Pages
 
-在 Fork 仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存。部署完成后打开 `https://YOUR_NAME.github.io/orb-duel-arena/`，并将本文件顶部的在线链接换成自己的地址。
+将 `sakura2205/orb-duel` Fork 到自己的账号。在 Fork 仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存。部署完成后打开 `https://YOUR_NAME.github.io/orb-duel/`，并将本文件顶部的在线链接换成自己的地址。
 
 页面使用相对路径。部署到其他静态主机时，请一起上传 `index.html`、`src/` 与 `styles/`，保留目录结构并确保服务器以 JavaScript 类型返回 `.js` 文件。
